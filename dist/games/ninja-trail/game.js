@@ -1,5 +1,6 @@
 import { NinjaRun, NINJA_SIZE, seededRandom, viewFor, toScreen, toWorld } from './route.js';
 import { loadArt, frameAt, containsArt } from './art.js';
+import { drawIndustrialBackground, drawIndustrialPlatforms } from './industrial-scene.js';
 
 export function createGame({ mount, playSound = () => {} }) {
   const root = document.createElement('div');
@@ -12,7 +13,7 @@ export function createGame({ mount, playSound = () => {} }) {
   const styleReady = new Promise((resolve,reject) => {style.onload=resolve;style.onerror=()=>reject(new Error('تعذّر تحميل مظهر طريق النينجا.'));});
   style.href = new URL('./game.css',import.meta.url).href; document.head.append(style);
   const model = new NinjaRun();
-  let art, width=1280, height=720, quality='high', disposed=false, flash=null;
+  let art, width=1280, height=720, quality='high', disposed=false, flashes=[];
   const view = () => viewFor(width,height,model);
 
   function resize() {
@@ -25,51 +26,6 @@ export function createGame({ mount, playSound = () => {} }) {
   }
   const observer=new ResizeObserver(resize);observer.observe(root);
 
-  function drawBackground(v) {
-    const sky=context.createLinearGradient(0,0,0,height);
-    sky.addColorStop(0,'#1d230f');sky.addColorStop(.65,'#4e5828');sky.addColorStop(1,'#69713b');
-    context.fillStyle=sky;context.fillRect(0,0,width,height);
-    const fogImage=art.fog.image;
-    const fogScale=Math.max(width/fogImage.width,height/fogImage.height)*1.06;
-    const fogWidth=fogImage.width*fogScale,fogHeight=fogImage.height*fogScale;
-    const driftX=Math.sin(model.elapsed*.035)*width*.012;
-    const driftY=Math.sin(model.elapsed*.025)*height*.006;
-    context.drawImage(fogImage,(width-fogWidth)/2+driftX,(height-fogHeight)/2+driftY,fogWidth,fogHeight);
-    for(let layer=0;layer<2;layer++) {
-      const parallax=layer ? .23 : .09, spacing=layer ? 225 : 340;
-      const seed=Math.floor(model.cameraX*parallax/spacing);
-      context.globalAlpha=layer ? .82 : .34;
-      for(let i=seed-4;i<seed+Math.ceil(width/v.scale/spacing)+5;i++) {
-        const random=seededRandom((i+999)*737+layer*91+model.level*13);
-        const key=['straight','leaning','stump'][Math.floor(random()*3)];
-        const image=art[key].image;
-        const h=(310+random()*230)*v.scale*(layer?1:.8),w=h*image.width/image.height;
-        const x=v.anchor-(i*spacing+random()*70-model.cameraX*parallax)*v.scale;
-        const y=height*(layer ? .95 : .80)+model.cameraY*v.scale*.09;
-        context.save();context.translate(x,y);if(random()>.5)context.scale(-1,1);
-        context.drawImage(image,-w/2,-h,w,h);context.restore();
-      }
-    }
-    context.globalAlpha=1;
-    const fog=context.createLinearGradient(0,height*.45,0,height);
-    fog.addColorStop(0,'#72743b00');fog.addColorStop(1,'#71783a55');
-    context.fillStyle=fog;context.fillRect(0,0,width,height);
-  }
-  function drawPlatforms(v) {
-    for(const platform of model.route.platforms) {
-      const left=toScreen(platform.end,platform.height,v),right=toScreen(platform.start,platform.height,v);
-      if(right.x<0||left.x>width)continue;
-      const w=right.x-left.x;
-      context.fillStyle='#11150c';context.fillRect(left.x,left.y,w,Math.max(0,height-left.y)+30);
-      const image=art[platform.terrain].image;
-      const surface={flat:75,low:65,medium:96,high:80}[platform.terrain];
-      const h=w*image.height/image.width;
-      context.globalAlpha=.82;
-      context.drawImage(image,left.x,left.y-surface/image.height*h,w,h);
-      context.globalAlpha=1;context.strokeStyle='#646b4259';context.lineWidth=1;
-      context.beginPath();context.moveTo(left.x+2,left.y+1);context.lineTo(right.x-2,left.y+1);context.stroke();
-    }
-  }
   function drawBarriers(v) {
     const target=model.target;
     for(const barrier of model.route.barriers) {
@@ -79,7 +35,7 @@ export function createGame({ mount, playSound = () => {} }) {
       context.drawImage(art[barrier.type].image,p.x-w/2,p.y-h,w,h);
       if(barrier===target) {
         const margin=6, corner=Math.min(12,w*.18);
-        context.strokeStyle='#838b58';context.lineWidth=1.4;
+        context.strokeStyle='#657b89';context.lineWidth=1.4;
         context.beginPath();
         for(const [x,y,dx,dy] of [[p.x-w/2-margin,p.y-h-margin,1,1],[p.x+w/2+margin,p.y-h-margin,-1,1],[p.x-w/2-margin,p.y+margin,1,-1],[p.x+w/2+margin,p.y+margin,-1,-1]]) {
           context.moveTo(x+dx*corner,y);context.lineTo(x,y);context.lineTo(x,y+dy*corner);
@@ -94,10 +50,12 @@ export function createGame({ mount, playSound = () => {} }) {
     const durations=art.timing[name+'_ms'];
     const frame=name==='jump'?Math.min(7,Math.floor((model.jump?.t||0)*8)):frameAt(durations,player.animationTime);
     const columns=name==='idle'?3:4;
-    const p=toScreen(player.x,player.y,v),size=NINJA_SIZE*v.scale;
+    const profile=art.timing.render?.[name];
+    const p=toScreen(player.x,player.y,v),size=NINJA_SIZE*v.scale*(profile?.scale??1);
+    const baseline=profile?.baseline_y??art.timing.baseline_y;
     context.save();context.translate(p.x,p.y);context.scale(-1,1);
     context.drawImage(art[name].image,(frame%columns)*512,Math.floor(frame/columns)*512,512,512,
-      -size/2,-size*art.timing.baseline_y/512,size,size);
+      -size/2,-size*baseline/512,size,size);
     context.restore();
   }
   function drawEffects(v) {
@@ -117,28 +75,36 @@ export function createGame({ mount, playSound = () => {} }) {
     context.globalAlpha=1;
   }
   function draw() {
-    if(!art){context.fillStyle='#293214';context.fillRect(0,0,width,height);return;}
-    const v=view();drawBackground(v);drawPlatforms(v);drawBarriers(v);drawEffects(v);drawPlayer(v);
-    if(flash&&model.elapsed-flash.at<.14) {
+    if(!art){context.fillStyle='#14283b';context.fillRect(0,0,width,height);return;}
+    const v=view();drawIndustrialBackground(context,v,art,model);drawIndustrialPlatforms(context,v,art,model);drawBarriers(v);drawEffects(v);drawPlayer(v);
+    for(const flash of flashes) {
+      const age=(model.elapsed-flash.at)/.35;
+      if(age>=1)continue;
       const p=toScreen(flash.x,flash.y,v);
-      context.strokeStyle='#879160';context.lineWidth=1.4;context.beginPath();context.arc(p.x,p.y,9,0,Math.PI*2);context.stroke();
+      context.globalAlpha=1-age;
+      context.strokeStyle=flash.hit?'#667f8f':'#526c80';context.lineWidth=1.4;
+      context.beginPath();context.arc(p.x,p.y,4+age*10,0,Math.PI*2);context.stroke();
+      context.fillStyle='#263b4b';context.fillRect(p.x-1.5,p.y-1.5,3,3);
     }
+    context.globalAlpha=1;
     const fade=model.breakRemaining>0 ? 1-model.breakRemaining/1.1 : model.state==='playing' ? model.introRemaining/.6 : 0;
     if(fade>0) {
-      context.fillStyle='#293214';context.globalAlpha=fade;
+      context.fillStyle='#14283b';context.globalAlpha=fade;
       context.fillRect(0,0,width,height);context.globalAlpha=1;
     }
   }
   return {
     async load() { [art]=await Promise.all([loadArt(),styleReady]);resize(); },
-    start() { model.start();flash=null;playSound('start');draw(); },
-    frame(dt) { const event=model.step(dt);if(event==='level-clear')playSound('clear');if(event==='level-start')playSound('start');draw(); },
+    start() { model.start();flashes=[];playSound('start');draw(); },
+    frame(dt) { const event=model.step(dt);flashes=flashes.filter(flash=>model.elapsed-flash.at<.35);if(event==='level-clear')playSound('clear');if(event==='level-start')playSound('start');draw(); },
     shoot({x,y}) {
       if(!art||x<0||x>1||y<0||y>1)return;
       const point=toWorld(x,y,view());
       const result=model.shoot(point.x,point.y,(type,u,v)=>containsArt(art,type,u,v));
       if(result==='ignored')return;
-      if(result==='hit') {flash={...point,at:model.elapsed};playSound('hit');}else playSound('miss');
+      flashes.push({...point,at:model.elapsed,hit:result==='hit'});
+      flashes=flashes.slice(-24);
+      if(result==='hit')playSound('hit');else playSound('miss');
       draw();
     },
     setQuality(value) {quality=value;resize();},

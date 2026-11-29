@@ -25,36 +25,56 @@
   ],
   "environments": [
     {
-      "file": "assets/environments/ground_flat.png",
-      "role": "قطع أرض ودرجات وشجر خلفي من الملفات المقدمة"
+      "file": "assets/environments/industrial/background/olive_fog.png",
+      "role": "أصل من طقم Industrial Ruins؛ الضباب يحول إلى الأزرق وباقي البيئة إلى درجات فولاذية داكنة وقت التحميل"
     },
     {
-      "file": "assets/environments/step_low.png",
-      "role": "قطع أرض ودرجات وشجر خلفي من الملفات المقدمة"
+      "file": "assets/environments/industrial/buildings/building_01_tall_tower.png",
+      "role": "أصل من طقم Industrial Ruins؛ الضباب يحول إلى الأزرق وباقي البيئة إلى درجات فولاذية داكنة وقت التحميل"
     },
     {
-      "file": "assets/environments/step_medium.png",
-      "role": "قطع أرض ودرجات وشجر خلفي من الملفات المقدمة"
+      "file": "assets/environments/industrial/buildings/building_02_ruined_factory.png",
+      "role": "أصل من طقم Industrial Ruins؛ الضباب يحول إلى الأزرق وباقي البيئة إلى درجات فولاذية داكنة وقت التحميل"
     },
     {
-      "file": "assets/environments/step_high.png",
-      "role": "قطع أرض ودرجات وشجر خلفي من الملفات المقدمة"
+      "file": "assets/environments/industrial/buildings/building_03_cantilever_ruin.png",
+      "role": "أصل من طقم Industrial Ruins؛ الضباب يحول إلى الأزرق وباقي البيئة إلى درجات فولاذية داكنة وقت التحميل"
     },
     {
-      "file": "assets/environments/tree_straight.png",
-      "role": "قطع أرض ودرجات وشجر خلفي من الملفات المقدمة"
+      "file": "assets/environments/industrial/buildings/building_04_chimney_tower.png",
+      "role": "أصل من طقم Industrial Ruins؛ الضباب يحول إلى الأزرق وباقي البيئة إلى درجات فولاذية داكنة وقت التحميل"
     },
     {
-      "file": "assets/environments/tree_leaning.png",
-      "role": "قطع أرض ودرجات وشجر خلفي من الملفات المقدمة"
+      "file": "assets/environments/industrial/platforms/platform_01_straight.png",
+      "role": "أصل من طقم Industrial Ruins؛ الضباب يحول إلى الأزرق وباقي البيئة إلى درجات فولاذية داكنة وقت التحميل"
     },
     {
-      "file": "assets/environments/tree_stump.png",
-      "role": "قطع أرض ودرجات وشجر خلفي من الملفات المقدمة"
+      "file": "assets/environments/industrial/platforms/platform_02_broken_edge.png",
+      "role": "أصل من طقم Industrial Ruins؛ الضباب يحول إلى الأزرق وباقي البيئة إلى درجات فولاذية داكنة وقت التحميل"
     },
     {
-      "file": "assets/environments/woodland-fog.png",
-      "role": "صورة الضباب الزيتي المقدمة، خلفية الغابة مع انجراف هادئ"
+      "file": "assets/environments/industrial/platforms/platform_03_raised_supports.png",
+      "role": "أصل من طقم Industrial Ruins؛ الضباب يحول إلى الأزرق وباقي البيئة إلى درجات فولاذية داكنة وقت التحميل"
+    },
+    {
+      "file": "assets/environments/industrial/props/prop_01_pipe_cluster.png",
+      "role": "أصل من طقم Industrial Ruins؛ الضباب يحول إلى الأزرق وباقي البيئة إلى درجات فولاذية داكنة وقت التحميل"
+    },
+    {
+      "file": "assets/environments/industrial/props/prop_02_water_tank.png",
+      "role": "أصل من طقم Industrial Ruins؛ الضباب يحول إلى الأزرق وباقي البيئة إلى درجات فولاذية داكنة وقت التحميل"
+    },
+    {
+      "file": "assets/environments/industrial/props/prop_03_cable_span.png",
+      "role": "أصل من طقم Industrial Ruins؛ الضباب يحول إلى الأزرق وباقي البيئة إلى درجات فولاذية داكنة وقت التحميل"
+    },
+    {
+      "file": "assets/environments/industrial/props/prop_04_fence_rubble.png",
+      "role": "أصل من طقم Industrial Ruins؛ الضباب يحول إلى الأزرق وباقي البيئة إلى درجات فولاذية داكنة وقت التحميل"
+    },
+    {
+      "file": "assets/environments/industrial/props/prop_05_broken_gear.png",
+      "role": "أصل من طقم Industrial Ruins؛ الضباب يحول إلى الأزرق وباقي البيئة إلى درجات فولاذية داكنة وقت التحميل"
     }
   ],
   "textures": [

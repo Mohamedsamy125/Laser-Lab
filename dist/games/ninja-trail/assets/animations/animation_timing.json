@@ -5,6 +5,11 @@
   ],
   "facing": "right",
   "baseline_y": 460,
+  "render": {
+    "idle": { "scale": 1, "baseline_y": 460 },
+    "run": { "scale": 0.875, "baseline_y": 450 },
+    "jump": { "scale": 1, "baseline_y": 460 }
+  },
   "run_ms": [
     90,
     90,

@@ -3,6 +3,33 @@ import { readFile, stat } from 'node:fs/promises';
 import { NinjaRun, generateRoute, seededRandom, stopPosition, viewFor, toScreen, toWorld } from '../dist/games/ninja-trail/route.js';
 import { ART_FILES, frameAt, containsArt } from '../dist/games/ninja-trail/art.js';
 import { ArcadeGame } from '../dist/games/catalog.js';
+import { gradeIndustrialPixels } from '../dist/games/ninja-trail/palette.js';
+import { LaserSpotDetector } from '../dist/laser/index.js';
+
+// The blue scene must not be mistaken for the supported red/green laser.
+// Test bright olive/white source pixels too, not only a dark flat backdrop.
+for(const kind of ['fog','industrial','actor']) {
+  const range=new Uint8ClampedArray(256*4);
+  for(let i=0;i<256;i++)range.set([i,i,Math.max(0,i-30),i%2?255:128],i*4);
+  const original=range.slice();gradeIndustrialPixels(range,kind);
+  for(let i=0;i<256;i++) {
+    const [r,g,b,a]=range.slice(i*4,i*4+4);
+    assert(r<=g && g<=b,'no olive, warm or green-dominant pixels after grading');
+    assert(b<=(kind==='fog'?96:kind==='industrial'?88:128),'leave brightness headroom for the physical laser');
+    assert.equal(a,original[i*4+3],'transparent silhouettes keep their alpha');
+  }
+}
+const sceneWidth=160,sceneHeight=100,scene=new Uint8ClampedArray(sceneWidth*sceneHeight*4);
+for(let y=0;y<sceneHeight;y++)for(let x=0;x<sceneWidth;x++)scene.set([30+(x*7+y*3)%200,45+(x*3+y*5)%180,15,255],(y*sceneWidth+x)*4);
+gradeIndustrialPixels(scene,'fog');
+for(const mode of ['red-halo','fast-red','green']) {
+  const detector=new LaserSpotDetector();detector.mode=mode;detector.sensitivity=.5;
+  assert.equal(detector.detect(scene,sceneWidth,sceneHeight),null,'blue haze cannot fire a false '+mode+' shot');
+  const beam=scene.slice(),color=mode==='green'?[40,245,70]:[245,40,75];
+  for(let y=47;y<=53;y++)for(let x=77;x<=83;x++)if(Math.hypot(x-80,y-50)<=3)beam.set([...color,255],(y*sceneWidth+x)*4);
+  const spot=detector.detect(beam,sceneWidth,sceneHeight);
+  assert(spot && Math.hypot(spot.x*sceneWidth-80.5,spot.y*sceneHeight-50.5)<=3.1,'the real colored beam remains detectable over blue haze');
+}
 
 const assets=new URL('../dist/games/ninja-trail/assets/',import.meta.url);
 for(const file of Object.values(ART_FILES))assert((await stat(new URL(file,assets))).size>0);

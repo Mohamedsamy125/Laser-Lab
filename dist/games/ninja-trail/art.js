@@ -1,10 +1,21 @@
+import { gradeIndustrialPixels } from './palette.js';
 const root = new URL('./assets/', import.meta.url);
 export const ART_FILES = {
-  fog: 'environments/woodland-fog.png',
+  fog: 'environments/industrial/background/olive_fog.png',
   idle: 'animations/Ninja_Idle_Sheet.png', run: 'animations/Ninja_Run_Sheet.png',
-  jump: 'animations/Ninja_Jump_Sheet.png', flat: 'environments/ground_flat.png',
-  low: 'environments/step_low.png', medium: 'environments/step_medium.png', high: 'environments/step_high.png',
-  straight: 'environments/tree_straight.png', leaning: 'environments/tree_leaning.png', stump: 'environments/tree_stump.png',
+  jump: 'animations/Ninja_Jump_Sheet.png',
+  deck: 'environments/industrial/platforms/platform_01_straight.png',
+  brokenDeck: 'environments/industrial/platforms/platform_02_broken_edge.png',
+  raisedDeck: 'environments/industrial/platforms/platform_03_raised_supports.png',
+  tower: 'environments/industrial/buildings/building_01_tall_tower.png',
+  factory: 'environments/industrial/buildings/building_02_ruined_factory.png',
+  cantilever: 'environments/industrial/buildings/building_03_cantilever_ruin.png',
+  chimney: 'environments/industrial/buildings/building_04_chimney_tower.png',
+  pipes: 'environments/industrial/props/prop_01_pipe_cluster.png',
+  tank: 'environments/industrial/props/prop_02_water_tank.png',
+  cables: 'environments/industrial/props/prop_03_cable_span.png',
+  rubble: 'environments/industrial/props/prop_04_fence_rubble.png',
+  gear: 'environments/industrial/props/prop_05_broken_gear.png',
   wood: 'textures/barrier_wood.png', crates: 'textures/barrier_crates.png',
   stone: 'textures/barrier_stone.png', logs: 'textures/barrier_logs.png',
 };
@@ -25,12 +36,7 @@ export async function loadArt() {
     const sheet = document.createElement('canvas'); sheet.width=image.width; sheet.height=image.height;
     const context=sheet.getContext('2d'); context.drawImage(image,0,0);
     const pixels=context.getImageData(0,0,sheet.width,sheet.height);
-    for(let i=0;i<pixels.data.length;i+=4) {
-      const peak=Math.max(pixels.data[i],pixels.data[i+1],pixels.data[i+2]);
-      if(peak<=136)continue;
-      const scale=136/peak;
-      for(let c=0;c<3;c++)pixels.data[i+c]=Math.round(pixels.data[i+c]*scale);
-    }
+    gradeIndustrialPixels(pixels.data,name==='fog'?'fog':path.startsWith('environments/')?'industrial':'actor');
     context.putImageData(pixels,0,0);
     let mask=null;
     if(['wood','crates','stone','logs'].includes(name)) {

@@ -75,6 +75,18 @@
     {
       "file": "assets/environments/industrial/props/prop_05_broken_gear.png",
       "role": "أصل من طقم Industrial Ruins؛ الضباب يحول إلى الأزرق وباقي البيئة إلى درجات فولاذية داكنة وقت التحميل"
+    },
+    {
+      "file": "assets/environments/tree_straight.png",
+      "role": "شجر خلفي عشوائي بين المباني بطبقتين عمق وألوان زرقاء داكنة"
+    },
+    {
+      "file": "assets/environments/tree_leaning.png",
+      "role": "شجر خلفي عشوائي بين المباني بطبقتين عمق وألوان زرقاء داكنة"
+    },
+    {
+      "file": "assets/environments/tree_stump.png",
+      "role": "شجر خلفي عشوائي بين المباني بطبقتين عمق وألوان زرقاء داكنة"
     }
   ],
   "textures": [

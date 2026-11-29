@@ -5,6 +5,29 @@ function visibleIndices(view, position, spacing) {
     Math.ceil((position+view.anchor/view.scale)/spacing)+2];
 }
 
+function drawBackgroundTrees(context,view,art,model) {
+  const types=['treeStraight','treeLeaning','treeStump'];
+  for(let layer=0;layer<2;layer++) {
+    const spacing=layer?590:390,position=model.cameraX*(layer ? .42 : .19);
+    const [first,last]=visibleIndices(view,position,spacing);
+    const baseline=view.height*(layer?1.10:1.02)+model.cameraY*view.scale*.10;
+    context.globalAlpha=layer ? .68 : .30;
+    for(let i=first;i<=last;i++) {
+      // Stable per stage and world cell: scrolling never rerolls the trees.
+      const random=seededRandom((i+3000)*1777+layer*619+model.level*149);
+      if(random()>.66 && i%3!==0)continue;
+      const image=art[types[Math.floor(random()*types.length)]].image;
+      const h=(300+random()*220+layer*100)*view.scale,w=h*image.width/image.height;
+      const x=view.anchor-(i*spacing+(random()-.5)*spacing*.65-position)*view.scale;
+      if(x+w/2<0||x-w/2>view.width)continue;
+      context.save();context.translate(x,baseline);
+      if(random()>.5)context.scale(-1,1);
+      context.drawImage(image,-w/2,-h,w,h);context.restore();
+    }
+  }
+  context.globalAlpha=1;
+}
+
 export function drawIndustrialBackground(context, view, art, model) {
   const {width,height,scale}=view;
   context.fillStyle='#14283b';context.fillRect(0,0,width,height);
@@ -43,7 +66,8 @@ export function drawIndustrialBackground(context, view, art, model) {
       }
     }
   }
-  // Dense low haze conceals the city bases instead of exposing a floating edge.
+  drawBackgroundTrees(context,view,art,model);
+  // Dense low haze conceals the city and tree bases instead of floating edges.
   context.globalAlpha=1;
   const fog=context.createLinearGradient(0,height*.50,0,height);
   fog.addColorStop(0,'#1b304500');fog.addColorStop(.42,'#1b30452b');fog.addColorStop(1,'#1b3045ee');

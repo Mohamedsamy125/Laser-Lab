@@ -16,6 +16,9 @@ export const ART_FILES = {
   cables: 'environments/industrial/props/prop_03_cable_span.png',
   rubble: 'environments/industrial/props/prop_04_fence_rubble.png',
   gear: 'environments/industrial/props/prop_05_broken_gear.png',
+  treeStraight: 'environments/tree_straight.png',
+  treeLeaning: 'environments/tree_leaning.png',
+  treeStump: 'environments/tree_stump.png',
   wood: 'textures/barrier_wood.png', crates: 'textures/barrier_crates.png',
   stone: 'textures/barrier_stone.png', logs: 'textures/barrier_logs.png',
 };

@@ -1,9 +1,9 @@
 export default {
   "slug": "ninja-trail",
-  "title": "طريق النينجا",
-  "description": "افتح طريق النينجا بالتصويب: اكسر الحاجز ليتابع الجري والقفز عبر منصات مدينة صناعية مهدمة تتغير عشوائيًا مع كل مرحلة.",
+  "title": "مطاردة الخرائب",
+  "description": "افتح طريق الناجي قبل أن يلحقه المطارد المقنع. اكسر الحواجز بسرعة عبر منصات صناعية عشوائية، وحافظ على مسافة الهروب.",
   "engine": "arcade",
   "status": "ready",
-  "genre": "تصويب 2D · منصات",
-  "cover": "./games/ninja-trail/assets/characters/ninja.png"
+  "genre": "مطاردة · تصويب 2D",
+  "cover": "./games/ninja-trail/assets/characters/survivor.png"
 };

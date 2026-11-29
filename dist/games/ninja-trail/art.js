@@ -2,8 +2,10 @@ import { gradeIndustrialPixels } from './palette.js';
 const root = new URL('./assets/', import.meta.url);
 export const ART_FILES = {
   fog: 'environments/industrial/background/olive_fog.png',
-  idle: 'animations/Ninja_Idle_Sheet.png', run: 'animations/Ninja_Run_Sheet.png',
-  jump: 'animations/Ninja_Jump_Sheet.png',
+  survivorIdle: 'animations/survivor/idle.png', survivorRun: 'animations/survivor/run.png',
+  survivorJump: 'animations/survivor/jump.png',
+  pursuerIdle: 'animations/pursuer/idle.png', pursuerRun: 'animations/pursuer/run.png',
+  pursuerJump: 'animations/pursuer/jump.png',
   deck: 'environments/industrial/platforms/platform_01_straight.png',
   brokenDeck: 'environments/industrial/platforms/platform_02_broken_edge.png',
   raisedDeck: 'environments/industrial/platforms/platform_03_raised_supports.png',
@@ -36,8 +38,9 @@ export async function loadArt() {
       item.onerror=()=>reject(new Error('تعذّر تحميل أصل النينجا: '+path));
       item.src = new URL(path,root).href;
     });
-    const sheet = document.createElement('canvas'); sheet.width=image.width; sheet.height=image.height;
-    const context=sheet.getContext('2d'); context.drawImage(image,0,0);
+    const actorSheet=/^(survivor|pursuer)/.test(name);
+    const sheet = document.createElement('canvas'); sheet.width=image.width/(actorSheet?2:1); sheet.height=image.height/(actorSheet?2:1);
+    const context=sheet.getContext('2d'); context.drawImage(image,0,0,sheet.width,sheet.height);
     const pixels=context.getImageData(0,0,sheet.width,sheet.height);
     gradeIndustrialPixels(pixels.data,name==='fog'?'fog':path.startsWith('environments/')?'industrial':'actor');
     context.putImageData(pixels,0,0);
@@ -50,9 +53,9 @@ export async function loadArt() {
     }
     art[name]={image:sheet,mask};
   }));
-  const timing=await fetch(new URL('animations/animation_timing.json',root));
+  const timing=await fetch(new URL('animations/characters.json',root));
   if(!timing.ok)throw new Error('تعذّر تحميل توقيت حركة النينجا.');
-  art.timing=await timing.json();
+  art.characters=await timing.json();
   return art;
 }
 export function containsArt(art,type,u,v) {

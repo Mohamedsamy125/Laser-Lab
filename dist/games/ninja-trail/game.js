@@ -2,13 +2,15 @@ import { NinjaRun, NINJA_SIZE, seededRandom, viewFor, toScreen, toWorld } from '
 import { loadArt, frameAt, containsArt } from './art.js';
 import { drawIndustrialBackground, drawIndustrialPlatforms } from './industrial-scene.js';
 
-export function createGame({ mount, playSound = () => {} }) {
+export function createGame({ mount, restart, finish=()=>{}, playSound = () => {} }) {
   const root = document.createElement('div');
   root.className = 'ninja-trail';
-  root.innerHTML = '<canvas class="ninja-trail__canvas" aria-label="نينجا يجري من اليمين لليسار ويتوقف أمام الحاجز القابل للتدمير"></canvas>';
+  root.innerHTML = '<canvas class="ninja-trail__canvas" aria-label="ناجٍ يهرب من مطارد مقنع عبر الحواجز والمنصات"></canvas><section class="ninja-trail__result" hidden data-no-shot aria-live="polite"><h2>المطارد لحقك</h2><p>اكسر الحواجز بسرعة وافتح طريق الهروب.</p><button type="button">حاول تاني ↗</button><a href="./">قائمة الألعاب</a></section>';
   mount.append(root);
   const canvas = root.querySelector('canvas');
   const context = canvas.getContext('2d', {alpha:false});
+  const resultPanel=root.querySelector('.ninja-trail__result');
+  resultPanel.querySelector('button').onclick=()=>restart();
   const style = document.createElement('link'); style.rel='stylesheet';
   const styleReady = new Promise((resolve,reject) => {style.onload=resolve;style.onerror=()=>reject(new Error('تعذّر تحميل مظهر طريق النينجا.'));});
   style.href = new URL('./game.css',import.meta.url).href; document.head.append(style);
@@ -44,18 +46,15 @@ export function createGame({ mount, playSound = () => {} }) {
       }
     }
   }
-  function drawPlayer(v) {
-    const player=model.player;
+  function drawActor(player,role,v) {
     const name=player.motion==='jumping'?'jump':player.motion==='waiting'?'idle':'run';
-    const durations=art.timing[name+'_ms'];
-    const frame=name==='jump'?Math.min(7,Math.floor((model.jump?.t||0)*8)):frameAt(durations,player.animationTime);
-    const columns=name==='idle'?3:4;
-    const profile=art.timing.render?.[name];
-    const p=toScreen(player.x,player.y,v),size=NINJA_SIZE*v.scale*(profile?.scale??1);
-    const baseline=profile?.baseline_y??art.timing.baseline_y;
+    const character=art.characters[role],sequence=character.animations[name];
+    const frame=name==='jump'?Math.min(sequence.frames-1,Math.floor((player.jump?.t||0)*sequence.frames)):frameAt(sequence.durations,player.animationTime);
+    const {frame_width:fw,frame_height:fh,baseline_y:baseline}=character;
+    const p=toScreen(player.x,player.y,v),size=NINJA_SIZE*v.scale;
     context.save();context.translate(p.x,p.y);context.scale(-1,1);
-    context.drawImage(art[name].image,(frame%columns)*512,Math.floor(frame/columns)*512,512,512,
-      -size/2,-size*baseline/512,size,size);
+    context.drawImage(art[sequence.key].image,(frame%sequence.columns)*fw,Math.floor(frame/sequence.columns)*fh,fw,fh,
+      -size/2,-size*baseline/fw,size,size*fh/fw);
     context.restore();
   }
   function drawEffects(v) {
@@ -76,7 +75,7 @@ export function createGame({ mount, playSound = () => {} }) {
   }
   function draw() {
     if(!art){context.fillStyle='#14283b';context.fillRect(0,0,width,height);return;}
-    const v=view();drawIndustrialBackground(context,v,art,model);drawIndustrialPlatforms(context,v,art,model);drawBarriers(v);drawEffects(v);drawPlayer(v);
+    const v=view();drawIndustrialBackground(context,v,art,model);drawIndustrialPlatforms(context,v,art,model);drawBarriers(v);drawEffects(v);drawActor(model.pursuer,'pursuer',v);drawActor(model.player,'survivor',v);
     for(const flash of flashes) {
       const age=(model.elapsed-flash.at)/.35;
       if(age>=1)continue;
@@ -95,8 +94,8 @@ export function createGame({ mount, playSound = () => {} }) {
   }
   return {
     async load() { [art]=await Promise.all([loadArt(),styleReady]);resize(); },
-    start() { model.start();flashes=[];playSound('start');draw(); },
-    frame(dt) { const event=model.step(dt);flashes=flashes.filter(flash=>model.elapsed-flash.at<.35);if(event==='level-clear')playSound('clear');if(event==='level-start')playSound('start');draw(); },
+    start() { model.start();resultPanel.hidden=true;flashes=[];playSound('start');draw(); },
+    frame(dt) { const event=model.step(dt);flashes=flashes.filter(flash=>model.elapsed-flash.at<.35);if(event==='level-clear')playSound('clear');if(event==='level-start')playSound('start');draw();if(event==='caught'){playSound('lost');resultPanel.hidden=false;finish();} },
     shoot({x,y}) {
       if(!art||x<0||x>1||y<0||y>1)return;
       const point=toWorld(x,y,view());

@@ -1,0 +1,11 @@
+{
+  "characters": [],
+  "animations": [
+    {"file":"assets/animations/arachnid.png","role":"كائن سريع بست أرجل، طلقة واحدة؛ 8 أعمدة × 3 صفوف، خلايا 256px"},
+    {"file":"assets/animations/mutant.png","role":"وحش تقيل بطلقتين؛ 8 أعمدة × 3 صفوف، خلايا 256px"}
+  ],
+  "environments": [{"file":"assets/environments/reactor.png","role":"المفاعل المركزي، أصل المستخدم بشفافية"}],
+  "textures": [{"file":"assets/textures/floor.png","role":"أرضية صناعية تغطي مساحة العرض كاملة"}],
+  "audio": [],
+  "images": []
+}

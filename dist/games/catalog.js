@@ -2,6 +2,7 @@ import robotOutbreak from './robot-outbreak/manifest.js';
 import game_space_balloons from './space-balloons/manifest.js';
 import game_ninja_trail from './ninja-trail/manifest.js';
 import game_reactor_siege from './reactor-siege/manifest.js';
+import game_midnight_chase from './midnight-chase/manifest.js';
 // GAME_IMPORTS — added by npm run game:new
 
 const entries = [
@@ -9,6 +10,7 @@ const entries = [
   game_space_balloons,
   game_ninja_trail,
   game_reactor_siege,
+  game_midnight_chase,
   // GAME_ENTRIES — added by npm run game:new
 ];
 const games = new Map();

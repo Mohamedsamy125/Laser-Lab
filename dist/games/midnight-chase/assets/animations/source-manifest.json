@@ -1,0 +1,84 @@
+{
+  "format": "RGBA PNG",
+  "direction": "right",
+  "frameWidth": 1024,
+  "frameHeight": 512,
+  "columns": 4,
+  "rows": 4,
+  "frameCount": 16,
+  "frameDurationMs": 50,
+  "animation": "wheel rims rotate clockwise; body and passenger are pixel-identical between frames",
+  "cars": [
+    {
+      "name": "hero_sedan",
+      "static": "cars/hero_sedan.png",
+      "preview": "animations/hero_sedan_wheels.gif",
+      "sheet": "spritesheets/hero_sedan_wheels.png",
+      "frames": "frames/hero_sedan",
+      "wheels": [
+        {
+          "x": 237.8173618940248,
+          "y": 401.749718151071,
+          "rx": 43.86922209695603,
+          "ry": 45.02367531003382
+        },
+        {
+          "x": 804.6538895152198,
+          "y": 401.749718151071,
+          "rx": 43.86922209695603,
+          "ry": 45.02367531003382
+        }
+      ]
+    },
+    {
+      "name": "enemy_sedan",
+      "static": "cars/enemy_sedan.png",
+      "preview": "animations/enemy_sedan_wheels.gif",
+      "sheet": "spritesheets/enemy_sedan_wheels.png",
+      "frames": "frames/enemy_sedan",
+      "wheels": [
+        {
+          "x": 247.05298759864712,
+          "y": 400.59526493799325,
+          "rx": 41.56031567080045,
+          "ry": 42.13754227733935
+        },
+        {
+          "x": 809.271702367531,
+          "y": 400.59526493799325,
+          "rx": 41.56031567080045,
+          "ry": 42.13754227733935
+        }
+      ]
+    },
+    {
+      "name": "enemy_suv",
+      "static": "cars/enemy_suv.png",
+      "preview": "animations/enemy_suv_wheels.gif",
+      "sheet": "spritesheets/enemy_suv_wheels.png",
+      "frames": "frames/enemy_suv",
+      "wheels": [
+        {
+          "x": 266.67869222096954,
+          "y": 417.91206313416006,
+          "rx": 42.13754227733935,
+          "ry": 43.291995490417136
+        },
+        {
+          "x": 765.402480270575,
+          "y": 417.91206313416006,
+          "rx": 42.13754227733935,
+          "ry": 43.291995490417136
+        }
+      ]
+    }
+  ],
+  "buildings": [
+    "buildings/building_01_garage_balcony.png",
+    "buildings/building_02_narrow_balcony.png",
+    "buildings/building_03_broad_windows.png",
+    "buildings/building_04_ac_facade.png",
+    "buildings/building_05_small_shop.png",
+    "buildings/building_06_corner_house.png"
+  ]
+}

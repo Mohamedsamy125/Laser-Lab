@@ -1,0 +1,188 @@
+{
+  "frames": [
+    {
+      "index": 0,
+      "file": "frames/enemy_sedan/00.png",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 1024,
+        "h": 512
+      },
+      "durationMs": 50
+    },
+    {
+      "index": 1,
+      "file": "frames/enemy_sedan/01.png",
+      "rect": {
+        "x": 1024,
+        "y": 0,
+        "w": 1024,
+        "h": 512
+      },
+      "durationMs": 50
+    },
+    {
+      "index": 2,
+      "file": "frames/enemy_sedan/02.png",
+      "rect": {
+        "x": 2048,
+        "y": 0,
+        "w": 1024,
+        "h": 512
+      },
+      "durationMs": 50
+    },
+    {
+      "index": 3,
+      "file": "frames/enemy_sedan/03.png",
+      "rect": {
+        "x": 3072,
+        "y": 0,
+        "w": 1024,
+        "h": 512
+      },
+      "durationMs": 50
+    },
+    {
+      "index": 4,
+      "file": "frames/enemy_sedan/04.png",
+      "rect": {
+        "x": 0,
+        "y": 512,
+        "w": 1024,
+        "h": 512
+      },
+      "durationMs": 50
+    },
+    {
+      "index": 5,
+      "file": "frames/enemy_sedan/05.png",
+      "rect": {
+        "x": 1024,
+        "y": 512,
+        "w": 1024,
+        "h": 512
+      },
+      "durationMs": 50
+    },
+    {
+      "index": 6,
+      "file": "frames/enemy_sedan/06.png",
+      "rect": {
+        "x": 2048,
+        "y": 512,
+        "w": 1024,
+        "h": 512
+      },
+      "durationMs": 50
+    },
+    {
+      "index": 7,
+      "file": "frames/enemy_sedan/07.png",
+      "rect": {
+        "x": 3072,
+        "y": 512,
+        "w": 1024,
+        "h": 512
+      },
+      "durationMs": 50
+    },
+    {
+      "index": 8,
+      "file": "frames/enemy_sedan/08.png",
+      "rect": {
+        "x": 0,
+        "y": 1024,
+        "w": 1024,
+        "h": 512
+      },
+      "durationMs": 50
+    },
+    {
+      "index": 9,
+      "file": "frames/enemy_sedan/09.png",
+      "rect": {
+        "x": 1024,
+        "y": 1024,
+        "w": 1024,
+        "h": 512
+      },
+      "durationMs": 50
+    },
+    {
+      "index": 10,
+      "file": "frames/enemy_sedan/10.png",
+      "rect": {
+        "x": 2048,
+        "y": 1024,
+        "w": 1024,
+        "h": 512
+      },
+      "durationMs": 50
+    },
+    {
+      "index": 11,
+      "file": "frames/enemy_sedan/11.png",
+      "rect": {
+        "x": 3072,
+        "y": 1024,
+        "w": 1024,
+        "h": 512
+      },
+      "durationMs": 50
+    },
+    {
+      "index": 12,
+      "file": "frames/enemy_sedan/12.png",
+      "rect": {
+        "x": 0,
+        "y": 1536,
+        "w": 1024,
+        "h": 512
+      },
+      "durationMs": 50
+    },
+    {
+      "index": 13,
+      "file": "frames/enemy_sedan/13.png",
+      "rect": {
+        "x": 1024,
+        "y": 1536,
+        "w": 1024,
+        "h": 512
+      },
+      "durationMs": 50
+    },
+    {
+      "index": 14,
+      "file": "frames/enemy_sedan/14.png",
+      "rect": {
+        "x": 2048,
+        "y": 1536,
+        "w": 1024,
+        "h": 512
+      },
+      "durationMs": 50
+    },
+    {
+      "index": 15,
+      "file": "frames/enemy_sedan/15.png",
+      "rect": {
+        "x": 3072,
+        "y": 1536,
+        "w": 1024,
+        "h": 512
+      },
+      "durationMs": 50
+    }
+  ],
+  "meta": {
+    "image": "enemy_sedan_wheels.png",
+    "columns": 4,
+    "rows": 4,
+    "frameWidth": 1024,
+    "frameHeight": 512,
+    "loop": true
+  }
+}

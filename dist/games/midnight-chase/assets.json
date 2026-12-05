@@ -1,0 +1,87 @@
+{
+  "characters": [
+    {
+      "file": "assets/characters/hero_sedan.png",
+      "role": "عربية اللاعب وغلاف اللعبة"
+    },
+    {
+      "file": "assets/characters/enemy_sedan.png",
+      "role": "مرجع عربية العدو"
+    },
+    {
+      "file": "assets/characters/enemy_suv.png",
+      "role": "مرجع عربية العدو"
+    }
+  ],
+  "animations": [
+    {
+      "file": "assets/animations/hero_sedan_wheels.png",
+      "role": "16 فريم لحركة العجل؛ المصدر 4×4 بخلايا1024×512"
+    },
+    {
+      "file": "assets/animations/hero_sedan_wheels.json",
+      "role": "إحداثيات الفريمات وتوقيت50ms من المصدر"
+    },
+    {
+      "file": "assets/animations/enemy_sedan_wheels.png",
+      "role": "16 فريم لحركة العجل؛ المصدر 4×4 بخلايا1024×512"
+    },
+    {
+      "file": "assets/animations/enemy_sedan_wheels.json",
+      "role": "إحداثيات الفريمات وتوقيت50ms من المصدر"
+    },
+    {
+      "file": "assets/animations/enemy_suv_wheels.png",
+      "role": "16 فريم لحركة العجل؛ المصدر 4×4 بخلايا1024×512"
+    },
+    {
+      "file": "assets/animations/enemy_suv_wheels.json",
+      "role": "إحداثيات الفريمات وتوقيت50ms من المصدر"
+    },
+    {
+      "file": "assets/animations/source-manifest.json",
+      "role": "بيانات حزمة المستخدم الأصلية"
+    }
+  ],
+  "environments": [
+    {
+      "file": "assets/environments/sky.png",
+      "role": "بيئة المستخدم؛ طبقات متحركة مع تدرج فولاذي أثناء التحميل"
+    },
+    {
+      "file": "assets/environments/sidewalk.png",
+      "role": "بيئة المستخدم؛ طبقات متحركة مع تدرج فولاذي أثناء التحميل"
+    },
+    {
+      "file": "assets/environments/road.png",
+      "role": "بيئة المستخدم؛ طبقات متحركة مع تدرج فولاذي أثناء التحميل"
+    },
+    {
+      "file": "assets/environments/building_01_garage_balcony.png",
+      "role": "بيئة المستخدم؛ طبقات متحركة مع تدرج فولاذي أثناء التحميل"
+    },
+    {
+      "file": "assets/environments/building_02_narrow_balcony.png",
+      "role": "بيئة المستخدم؛ طبقات متحركة مع تدرج فولاذي أثناء التحميل"
+    },
+    {
+      "file": "assets/environments/building_03_broad_windows.png",
+      "role": "بيئة المستخدم؛ طبقات متحركة مع تدرج فولاذي أثناء التحميل"
+    },
+    {
+      "file": "assets/environments/building_04_ac_facade.png",
+      "role": "بيئة المستخدم؛ طبقات متحركة مع تدرج فولاذي أثناء التحميل"
+    },
+    {
+      "file": "assets/environments/building_05_small_shop.png",
+      "role": "بيئة المستخدم؛ طبقات متحركة مع تدرج فولاذي أثناء التحميل"
+    },
+    {
+      "file": "assets/environments/building_06_corner_house.png",
+      "role": "بيئة المستخدم؛ طبقات متحركة مع تدرج فولاذي أثناء التحميل"
+    }
+  ],
+  "textures": [],
+  "audio": [],
+  "images": []
+}

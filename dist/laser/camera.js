@@ -11,7 +11,7 @@ export class LaserCamera {
     this.processing=document.createElement('canvas');this.pc=this.processing.getContext('2d',{willReadFrequently:true});
     this.frameCanvas=document.createElement('canvas');this.fc=this.frameCanvas.getContext('2d',{willReadFrequently:true});
     this.generation=0;this.frameMs=0;this.spotMs=0;this.captureMs=0;this.analysisAge=0;this.lastPreviewDraw=0;this.lastCaptureDraw=0;this.nextStats=0;this.lastDetectedAt=-Infinity;this.spotMapped=false;
-    this.detector=new LaserSpotDetector();this.stream=null;this.ready=false;this.error='';this.epoch=0;this.demo=false;this.matrix=null;this.corners=null;
+    this.detector=new LaserSpotDetector();this.stream=null;this.ready=false;this.error='';this.errorCode='';this.epoch=0;this.demo=false;this.matrix=null;this.corners=null;
     this.nextFrameScan=0;this.nextFullScan=0;this.lastFrameFound=0;this.frameChecks=0;this.frameUpdates=0;this.trackingState='off';this.mappingSource=null;this.trackingStable=0;this.trackingCandidate=null;
     this.imageCapture=null;this.receivedFrames=0;this.captureMode='video';this.busy=false;this.preview=false;this.manual=false;this.pickingFrame=false;this.points=[];this.spot=null;this.lastTick=0;this.lastVideo=-1;this.lastSeen=0;this.latched=false;this.fpsCount=0;this.fpsTime=0;
     this.demoCanvas=document.createElement('canvas');this.demoCanvas.width=640;this.demoCanvas.height=480;this.demoCtx=this.demoCanvas.getContext('2d');
@@ -71,12 +71,12 @@ export class LaserCamera {
     }catch{/* Permission is requested by start(). */}
   }
   stopTracks() {this.ready=false;this.imageCapture=null;this.lastCameraFrame=0;this.stream?.getTracks().forEach(t=>{t.onended=null;t.stop();});this.stream=null;this.video.srcObject=null;this.lastVideo=-1;this.lastVideoAt=0;this.retryGrabAt=0;this.lastResume=0;}
-  stop(){this.epoch++;this.opening=false;this.error='';this.stopTracks();this.demo=false;this.clear();this.updateUI();}
+  stop(){this.epoch++;this.opening=false;this.error='';this.errorCode='';this.stopTracks();this.demo=false;this.clear();this.updateUI();}
   clear(){this.generation++;const interrupted=this.calibrating||this.manual||this.pickingFrame||this.captureAt;this.captureAt=0;this.matrix=null;this.corners=null;this.calibrating=false;this.manual=false;this.pickingFrame=false;this.frozen=null;this.points=[];this.spot=null;this.lastDetectedAt=-Infinity;this.spotMapped=false;this.latched=false;this.mappingSource=null;this.lastFrameFound=0;this.nextFrameScan=0;this.nextFullScan=0;this.frameChecks=0;this.frameUpdates=0;this.trackingStable=0;this.trackingCandidate=null;this.trackingState='off';$('manualHint').hidden=true;$('cameraSurface').classList.remove('manual-mode');$('calibrationBadge').textContent='المعايرة مطلوبة';if(this.frameDetector){this.frameDetector.profile=null;this.frameDetector.lastPass=null;}this.callbacks.aim?.(null);this.updateTrackingStatus(performance.now());this.updateUI();if(interrupted)this.callbacks.calibrating?.(false,false);}
   async start(){
     if(this.opening)return;
-    if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia){this.error='الكاميرا تحتاج رابط HTTPS مفتوح مباشرة في Chrome أو Safari. لو فاتح اللعبة داخل تطبيق، افتح الرابط في المتصفح.';this.updateUI();this.callbacks.toast?.(this.error);return false;}
-    const epoch=++this.epoch;this.receivedFrames=0;this.error='';this.stopTracks();this.demo=false;this.clear();this.opening=true;this.updateUI();this.loadCV();
+    if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia){this.errorCode='InsecureContext';this.error='الكاميرا تحتاج رابط HTTPS مفتوح مباشرة في Chrome أو Safari. لو فاتح اللعبة داخل تطبيق، افتح الرابط في المتصفح.';this.updateUI();this.callbacks.toast?.(this.error);return false;}
+    const epoch=++this.epoch;this.receivedFrames=0;this.error='';this.errorCode='';this.stopTracks();this.demo=false;this.clear();this.opening=true;this.updateUI();this.loadCV();
     try{
       const choice=$('cameraSelect').value;const v={width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30,max:30}};
       if(choice)v.deviceId={exact:choice};else v.facingMode={ideal:'environment'};
@@ -88,7 +88,7 @@ export class LaserCamera {
       if(typeof window.ImageCapture==='function'){try{this.imageCapture=new window.ImageCapture(track);}catch{this.imageCapture=null;}}
       track.onended=()=>{this.stop();this.callbacks.toast?.('الكاميرا اتفصلت. افتحها تاني من الإعدادات.');};
       await this.list(track.getSettings().deviceId);this.callbacks.toast?.('الكاميرا مفتوحة ومعاينتها مباشرة. وجّهها للتلفزيون واختار التقاط الإطار.');return true;
-    }catch(e){if(epoch!==this.epoch)return;this.stopTracks();const messages={NotAllowedError:'إذن الكاميرا مرفوض. من علامة إعدادات الموقع بجوار الرابط اسمح بالكاميرا، ثم اضغط تشغيل الكاميرا. لو فاتح داخل تطبيق، افتح الرابط مباشرة في Chrome أو Safari.',SecurityError:'المتصفح منع الكاميرا. افتح رابط اللعبة مباشرة في Chrome أو Safari واسمح بالكاميرا.',NotFoundError:'مفيش كاميرا متاحة على الجهاز ده. افتح الرابط من الموبايل أو وصّل كاميرا للكمبيوتر.',NotReadableError:'الكاميرا مشغولة أو النظام منع الوصول لها. اقفل التطبيقات اللي بتستخدمها وراجع إذن الكاميرا للمتصفح.',OverconstrainedError:'الكاميرا المختارة غير متاحة. اختار تلقائي ثم شغّل الكاميرا.',CameraVideoTimeout:'إذن الكاميرا اتفتح لكن الفيديو ما بدأش. جرّب تشغيلها تاني أو اختار كاميرا مختلفة.'};this.error=messages[e.name]||'تعذّر فتح الكاميرا: '+e.message;this.callbacks.toast?.(this.error);return false;}
+    }catch(e){if(epoch!==this.epoch)return;this.errorCode=e.name;this.stopTracks();const messages={NotAllowedError:'إذن الكاميرا مرفوض. من علامة إعدادات الموقع بجوار الرابط اسمح بالكاميرا، ثم اضغط تشغيل الكاميرا. لو فاتح داخل تطبيق، افتح الرابط مباشرة في Chrome أو Safari.',SecurityError:'المتصفح منع الكاميرا. افتح رابط اللعبة مباشرة في Chrome أو Safari واسمح بالكاميرا.',NotFoundError:'مفيش كاميرا متاحة على الجهاز ده. افتح الرابط من الموبايل أو وصّل كاميرا للكمبيوتر.',NotReadableError:'الكاميرا مشغولة أو النظام منع الوصول لها. اقفل التطبيقات اللي بتستخدمها وراجع إذن الكاميرا للمتصفح.',OverconstrainedError:'الكاميرا المختارة غير متاحة. اختار تلقائي ثم شغّل الكاميرا.',CameraVideoTimeout:'إذن الكاميرا اتفتح لكن الفيديو ما بدأش. جرّب تشغيلها تاني أو اختار كاميرا مختلفة.'};this.error=messages[e.name]||'تعذّر فتح الكاميرا: '+e.message;this.callbacks.toast?.(this.error);return false;}
     finally{if(epoch===this.epoch){this.opening=false;this.updateUI();}}
   }
   waitForVideo(epoch){
@@ -237,7 +237,7 @@ export class LaserCamera {
     try{Promise.resolve(this.video.play()).catch(()=>{});}catch{}
   }
   failCapture(message,stalled=false){
-    this.calibrating=false;this.captureAt=0;this.manual=false;this.pickingFrame=false;this.frozen=null;this.error=message;if(stalled)this.ready=false;
+    this.calibrating=false;this.captureAt=0;this.manual=false;this.pickingFrame=false;this.frozen=null;this.errorCode=stalled?'CameraVideoTimeout':'CaptureError';this.error=message;if(stalled)this.ready=false;
     $('calibrationBadge').textContent=stalled?'فيديو الكاميرا متوقف':'الإطار غير واضح';
     this.callbacks.calibrating?.(false,false);this.callbacks.toast?.(message);this.updateUI();
   }

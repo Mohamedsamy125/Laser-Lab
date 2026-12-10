@@ -21,6 +21,7 @@ camera.stop();assert.equal(stopped,1);assert.equal(camera.ready,false);assert.eq
 // A denied permission remains visible after the final UI refresh.
 media.getUserMedia=async()=>{const e=new Error('denied');e.name='NotAllowedError';throw e;};
 assert.equal(await camera.start(),false);assert.equal(camera.stream,null);assert.equal(camera.opening,false);assert.match(camera.error,/إذن الكاميرا مرفوض/);assert.equal(document.getElementById('cameraError').hidden,false);assert.match(document.getElementById('cameraError').textContent,/اسمح بالكاميرا/);
+assert.equal(camera.errorCode,'NotAllowedError','automatic acquisition can distinguish permission failures from temporary device errors');
 // A blocked video play promise must never report a live camera.
 media.getUserMedia=async()=>stream;camera.video.play=async()=>{const e=new Error('autoplay blocked');e.name='NotAllowedError';throw e;};assert.equal(await camera.start(),false);assert.equal(camera.ready,false);assert.equal(camera.stream,null);
 camera.video.play=async()=>{camera.video.readyState=2;camera.video.videoWidth=1280;camera.video.videoHeight=720;};

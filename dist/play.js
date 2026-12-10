@@ -1,12 +1,21 @@
 import { ArcadeGame, findGame, listGames } from './games/catalog.js';
 import { LaserCamera } from './laser/index.js';
+import { applyPlayerPreset } from './laser/player-preset.js';
+import { AutoCamera, enterPlayerFullscreen } from './laser/auto-camera.js';
+import { activateLaserUI } from './laser/ui-navigation.js';
+import { PlayerLauncher } from './player-launcher.js';
 import { playGunshot, preloadGunshot, shootWithFeedback } from './shot-feedback.js';
 preloadGunshot();
 import { BASE_PALETTE, PALETTE_COLORS, PALETTE_PRESETS, normalizePalette, palettePreset } from './scene-palette.js?v=24';
 const $=id=>document.getElementById(id);let game=null,tracker=null,current=null,aim=null,marker=null,toastTimer,damageTimer,shotTimer,drawerWasPaused=false,calibrationWasMenu=false,failed=false,audio=null;
-const requestedSlug = new URLSearchParams(location.search).get('game') || 'robot-outbreak';
-const currentGame = findGame(requestedSlug);
-const selectedGame = currentGame?.engine === 'arcade' ? currentGame : null;
+const parameters=new URLSearchParams(location.search),simpleMode=parameters.get('advanced')!=='1';
+const requestedSlug = parameters.get('game') || 'robot-outbreak';
+let currentGame = findGame(requestedSlug);
+let selectedGame = currentGame?.engine === 'arcade' ? currentGame : null;
+let launcher=null,simpleReady=false,simpleTouch=false,simpleScreen='library',simplePendingStart=false,simpleTrackingPause=false,selectionVersion=0;
+let autoCamera=null,simpleAnalysisFailed=false,fullscreenNeedsGesture=true;
+const gameCache=new Map();
+if(simpleMode)document.body.classList.add('simple-player','launcher-open');else document.body.classList.remove('simple-player','launcher-open');
 const gameMount = $('gameMount');
 const aimCanvas=$('aim'),ctx=aimCanvas.getContext('2d');
 let visionPerf={},renderFrames=0,renderSince=performance.now(),renderFps=0,nextPerf=0,aimWasVisible=false,aimRect=aimCanvas.getBoundingClientRect();
@@ -19,11 +28,12 @@ function setCaptureView(active){
   tracker?.resumeVideo();
 }
 
-function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,4500);}
+function toast(message){if(simpleMode)return;$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,4500);}
 function settings(){return {total:Math.max(1,Math.min(60,Math.round(+$('waveTotal').value||10))),cap:Math.max(1,Math.min(10,Math.round(+$('activeCap').value||5))),difficulty:$('difficulty').value};}
 function remember(){try{localStorage.setItem('laser-lab-v2',JSON.stringify({...settings(),color:$('colorMode').value,sensitivity:$('sensitivity').value,resolution:$('resolution').value,detectionVersion:18,sound:$('sound').checked,quality:$('renderQuality').value,qualityVersion:2,sceneLook:$('sceneLook').value,lightingVersion:20,scenePalette}));}catch{}}
 let saved=null;
 try{saved=JSON.parse(localStorage.getItem('laser-lab-v2')||'null');if(saved){$('waveTotal').value=saved.total||10;$('activeCap').value=saved.cap||5;$('difficulty').value=saved.difficulty||'normal';const savedColor=$('colorMode');if((saved.detectionVersion===18||['fast-red','green'].includes(saved.color))&&Array.from(savedColor.options).some(option=>option.value===saved.color))savedColor.value=saved.color;$('sensitivity').value=saved.sensitivity??50;$('sensitivityValue').textContent=$('sensitivity').value+'%';$('resolution').value=saved.resolution||640;$('sound').checked=saved.sound!==false;$('renderQuality').value=saved.qualityVersion===2&&['high','balanced','performance'].includes(saved.quality)?saved.quality:'high';}}catch{}
+if(simpleMode){applyPlayerPreset(document);$('sound').checked=true;$('drawer').inert=true;}
 const sceneLook=$('sceneLook'),sceneLookToggle=$('sceneLookToggle');
 const paletteSelect = $('palettePreset'), paletteBrightness = $('paletteBrightness');
 let scenePalette = normalizePalette(saved?.scenePalette);
@@ -80,6 +90,7 @@ function sound(name){
   const osc=audio.createOscillator(),gain=audio.createGain();osc.type=name==='damage'?'triangle':'sine';osc.frequency.setValueAtTime(f,audio.currentTime);osc.frequency.exponentialRampToValueAtTime(Math.max(45,f*.55),audio.currentTime+d);gain.gain.setValueAtTime(.07,audio.currentTime);gain.gain.exponentialRampToValueAtTime(.001,audio.currentTime+d);osc.connect(gain);gain.connect(audio.destination);osc.start();osc.stop(audio.currentTime+d+.01);
 }
 function update(s){
+  if(simpleMode)launcher?.paused(s.paused);
   current=s;const text=(id,value)=>{$(id).textContent=value;};
   text('wave',String(s.wave).padStart(2,'0'));text('location',s.location);text('health',s.health);$('healthFill').style.width=s.health+'%';text('alive',s.alive);text('pending',s.pending);text('defeated',s.defeated);text('total',s.total||settings().total);text('score',String(s.score).padStart(4,'0'));text('ammo',String(s.ammo).padStart(2,'0'));text('reloadLabel',s.reloading?'جاري التعبئة…':'إعادة التعبئة · R');
   $('pausePanel').hidden=!s.paused||!$('drawer').hidden||!calibrationScreen.hidden;
@@ -96,20 +107,23 @@ function update(s){
 function setControlsOpen(open){document.body.classList.toggle('player-controls-open',open);$('playControls').setAttribute('aria-expanded',String(open));}
 $('playControls').onclick=()=>setControlsOpen($('playControls').getAttribute('aria-expanded')!=='true');
 $('reloadTool').onclick=()=>{game?.reload();setControlsOpen(false);};
-function start(){if(!game||failed||game.state==='loading')return;remember();unlockAudio();setControlsOpen(false);$('menu').hidden=true;$('resultPanel').hidden=true;$('pausePanel').hidden=true;document.body.classList.remove('menu-open');game.start(settings());}
+function start(){if(!game||failed||game.state==='loading')return;if(simpleMode){simpleScreen='game';if(!simpleReady&&!simpleTouch){simplePendingStart=true;refreshSimpleView();return;}simplePendingStart=false;simpleTrackingPause=false;tracker.latched=true;launcher.paused(false);refreshSimpleView();}remember();unlockAudio();setControlsOpen(false);$('menu').hidden=true;$('resultPanel').hidden=true;$('pausePanel').hidden=true;document.body.classList.remove('menu-open');game.start(settings());}
 function openSettings(){
+  if(simpleMode){startSimpleCamera();return;}
   if(!$('drawer').hidden)return;drawerWasPaused=game?.paused||false;$('drawer').hidden=false;$('drawer').querySelector('.drawer-body').scrollTop=0;tracker.preview=true;tracker.loadCV();
   if(game&&!['ready','won','lost','finished','error','loading'].includes(game.state))game.pause(true);$('pausePanel').hidden=true;
 }
 function openCameraSettings(){
+  if(simpleMode){startSimpleCamera();return;}
   openSettings();unlockAudio();
   if(!tracker.stream&&!tracker.demo&&!tracker.opening)tracker.start();
 }
 function closeSettings(){
+  if(simpleMode){$('drawer').hidden=true;tracker.preview=false;return;}
   remember();$('drawer').hidden=true;tracker.preview=false;setControlsOpen(false);
   if(game&&!drawerWasPaused&&!tracker.calibrating&&!tracker.captureAt&&!tracker.manual)game.pause(false);
 }
-function togglePause(){if(!game||['ready','won','lost','finished','error','loading'].includes(game.state))return;setControlsOpen(false);game.pause(!game.paused);}
+function togglePause(){if(simpleMode&&simpleScreen!=='game')return;if(!game||['ready','won','lost','finished','error','loading'].includes(game.state))return;setControlsOpen(false);game.pause(!game.paused);}
 function showError(error){
   failed=true;console.error(error);if(/WebGL|context/i.test(error.message)&&!current){$('setupMenu').disabled=true;$('loadStatus').textContent='شغّل اللعبة على متصفح بيدعم WebGL. إعداد الكاميرا ومختبر التتبّع متاحين.';$('loadProgress').style.width='100%';return;}$('menu').hidden=true;$('errorPanel').hidden=false;$('waveBanner').hidden=true;
   $('errorMessage').textContent=/WebGL|context/i.test(error.message)?'فعّل تسريع الرسوميات، أو جرّب Chrome / Safari على جهاز بيدعم WebGL. اختبار الكاميرا متاح من الزر تحت.':'تعذّر تحميل أو تشغيل المرحلة. أعد تحميل الصفحة. '+error.message;
@@ -120,13 +134,19 @@ function onShot(result){
   $('shotLabel').textContent=result.kind==='headshot'?'إصابة الرأس +':result.killed?'تم تدمير الروبوت':result.kind==='hit'?'إصابة':result.kind==='blocked'?'حاجز':'';
   clearTimeout(shotTimer);shotTimer=setTimeout(()=>$('shotLabel').textContent='',600);
 }
-tracker=new LaserCamera({toast,performance:p=>{visionPerf=p;},shot:uv=>shootWithFeedback(game,uv,sound),aim:uv=>aim=uv,status:s=>{
+tracker=new LaserCamera({toast,performance:p=>{visionPerf=p;},shot:uv=>{
+  if(simpleMode){if(!simpleReady||simpleTouch)return;if(activateLaserUI(uv,aimCanvas.getBoundingClientRect(),$('playfield'),document)){sound('hit');return;}if(simpleScreen!=='game')return;}
+  shootWithFeedback(game,uv,sound);
+},aim:uv=>aim=uv,status:s=>{
+  if(simpleMode)onSimpleStatus(s);
   $('cameraPreview').classList.toggle('on',s.active&&!s.demo);$('cameraPreview').classList.toggle('opening',s.opening);$('cameraPreview').setAttribute('aria-label',s.opening?'جاري فتح الكاميرا':s.active?'الكاميرا شغالة — فتح المعاينة':'الكاميرا متوقفة — فتح المعاينة');
   $('inputStatus').textContent=s.active?(s.tracking==='lost'?'الإطار مفقود · جاري استعادته':s.calibrated?(s.demo?'محاكاة · تتبّع مستمر':'ليزر · تتبّع مستمر'):'الكاميرا شغالة · جاري البحث عن الإطار'):'ماوس / لمس';
 },progress:p=>{
+  if(simpleMode&&launcher&&!simpleReady)launcher.searching(p.frames?(p.corners?'بنثبت الإطار… خليك ثابت لحظة':'بندور على الإطار الأزرق… خلّي الأربع أركان ظاهرين'):'جاري قراءة الكاميرا…');
   $('captureStatus').textContent=p.frames?'وصلت '+p.frames+' صورة · '+p.width+' × '+p.height+' · '+(p.waiting?'تجهيز المعايرة':p.corners?'تأكيد الأركان '+Math.min(3,p.corners)+' / 3':'بحث مستمر عن الإطار')+' · فحص '+p.checks:'بانتظار صور من الكاميرا…';
   $('captureLabel').textContent=p.frames?(p.source==='demo'?'معاينة المحاكاة':'معاينة مباشرة'):'بانتظار الصور';
 },calibrating:(active,success)=>{
+  if(simpleMode){refreshSimpleView();return;}
   if(active){
     calibrationWasMenu=!$('menu').hidden;closeSettings();if(game&&!['ready','lost','won','finished'].includes(game.state))game.pause(true);
     calibrationScreen.hidden=false;document.body.classList.add('calibration-mode');setCaptureView(true);$('pausePanel').hidden=true;
@@ -148,6 +168,7 @@ $('fullscreen').onclick=async()=>{
 function pointerShot(event) {
   if (event.target.closest('button, a, input, select, textarea, [data-no-shot]')) return;
   if(!game||!$('drawer').hidden||!calibrationScreen.hidden)return;
+  if(simpleMode&&((!simpleReady&&!simpleTouch)||simpleScreen!=='game'))return;
   unlockAudio();const r=aimCanvas.getBoundingClientRect();shootWithFeedback(game,{x:(event.clientX-r.left)/r.width,y:(event.clientY-r.top)/r.height},sound);
 }
 aimCanvas.onpointerdown=pointerShot;
@@ -214,6 +235,7 @@ window.addEventListener('pagehide', event => {
 configureGameMenu();
 
 async function initialize(){
+  if(simpleMode){initializeSimple();return;}
   try{
     if (!currentGame) throw new Error('اللعبة غير موجودة في القائمة. ارجع لقائمة الألعاب واختار لعبة متاحة.');
     if (selectedGame) {
@@ -228,7 +250,7 @@ async function initialize(){
 }
 function loop(now){
   requestAnimationFrame(loop);if(document.hidden)return;
-  if(game&&!failed&&calibrationScreen.hidden){try{game.render(now);renderFrames++;}catch(e){showError(e);}}
+  if(game&&!failed&&calibrationScreen.hidden&&(!simpleMode||simpleScreen==='game'&&(simpleReady||simpleTouch))){try{game.render(now);renderFrames++;}catch(e){if(simpleMode){openSimpleLibrary();launcher.notice('تعذّر تشغيل اللعبة. جرّب لعبة تانية.');}else showError(e);}}
   tracker.tick(now);drawAim(now);
   if(now>=nextPerf){
     nextPerf=now+500;
@@ -245,5 +267,104 @@ function loop(now){
     $('performanceReadout').textContent='اللعبة '+frameText+' FPS · الكاميرا '+cam+' FPS\nليزر '+Math.round(v.spotMs||0)+'ms · إطار '+Math.round(v.frameMs||0)+'ms · عمر النتيجة '+Math.round(v.age||0)+'ms';
     $('analysisMode').textContent=v.background?'التحليل بالخلفية · أحدث صورة فقط':'تحليل متوافق · أحدث صورة فقط';
   }
+}
+function refreshSimpleView(){
+  if(!launcher)return;
+  const view=!simpleTouch&&!simpleReady?'setup':simpleScreen;
+  launcher.show(view,currentGame?.title||'');tracker.preview=view==='setup';
+}
+function onSimpleStatus(status){
+  if(!launcher||simpleTouch)return;
+  simpleReady=!!(status.active&&status.calibrated&&!status.calibrating&&status.tracking==='tracking'&&!status.error);
+  if(!simpleReady){
+    if(simpleScreen==='game'&&game&&!game.paused&&!['ready','loading','finished','lost','won'].includes(game.state)){simpleTrackingPause=true;game.pause(true);}
+    const message=status.error?(status.error.includes('HTTPS')?'افتح اللعبة من رابط HTTPS لتشغيل الكاميرا.':
+      ['NotAllowedError','SecurityError'].includes(tracker.errorCode)?'بانتظار السماح بالكاميرا من المتصفح…':'جاري البحث عن الكاميرا… بنحاول الاتصال تلقائيًا.'):
+      status.opening?'اسمح بالكاميرا في رسالة المتصفح…':status.active?'بندور على الإطار الأزرق… خلّي الأربع أركان ظاهرين':'جاري البحث عن الكاميرا والإطار الأزرق…';
+    launcher.searching(message);
+  }else if(simplePendingStart){start();}
+  else if(simpleTrackingPause){simpleTrackingPause=false;game?.pause(false);}
+  refreshSimpleView();
+}
+async function startSimpleCamera(){
+  if(tracker.opening)return;
+  unlockAudio();simpleTouch=false;simpleReady=false;refreshSimpleView();launcher.searching('جاري فتح الكاميرا…');
+  try{
+    if(simpleAnalysisFailed){
+      tracker.spotWorker?.close();tracker.frameWorker?.close();tracker.spotWorker=null;tracker.frameWorker=null;
+      tracker.loadingCV=null;tracker.mainCVLoading=null;simpleAnalysisFailed=false;
+    }
+    const opened=await tracker.start();if(!opened||simpleTouch)return;
+    const epoch=tracker.epoch;await tracker.loadCV();if(simpleTouch||epoch!==tracker.epoch)return;
+    if(!tracker.frameDetector){simpleAnalysisFailed=true;launcher.searching('بنجهّز قراءة الإطار والألوان… هنحاول تلقائيًا.');return;}
+    await tracker.beginAuto();
+  }catch(error){simpleAnalysisFailed=true;console.error(error);launcher.searching('جاري إعادة تجهيز الكاميرا تلقائيًا…');}
+}
+async function maximizeSimple(){
+  const active=await enterPlayerFullscreen(document);if(active)fullscreenNeedsGesture=false;
+  launcher?.fullscreen(!!(document.fullscreenElement||document.webkitFullscreenElement));
+}
+function openSimpleLibrary(){
+  selectionVersion++;simplePendingStart=false;simpleScreen='library';simpleTrackingPause=false;
+  game?.pause(true);$('pausePanel').hidden=true;$('resultPanel').hidden=true;$('errorPanel').hidden=true;
+  document.title='Laser Lab · الألعاب';document.body.classList.add('menu-open');refreshSimpleView();
+  const url=new URL(location.href);url.searchParams.delete('game');url.searchParams.set('launcher','1');history.replaceState(null,'',url);
+}
+async function simpleGame(entry){
+  if(gameCache.has(entry.slug))return gameCache.get(entry.slug);
+  const pending=(async()=>{
+    let adapter,host=null;
+    if(entry.engine==='arcade'){
+      const module=await import('./games/'+entry.slug+'/game.js');
+      host=document.createElement('div');host.className='simple-game-host';host.hidden=true;gameMount.append(host);
+      adapter=new ArcadeGame(module,host,{restart:start,playSound:sound,onPause:paused=>{if(game!==adapter)return;launcher.paused(paused);$('pausePanel').hidden=!paused||simpleTrackingPause;}});
+    }else{
+      const {ZombieGame}=await import('./game.js?v=24');
+      adapter=new ZombieGame($('world'),{change:s=>{if(game===adapter)update(s);},event:sound,shot:onShot,error:()=>{if(game===adapter){openSimpleLibrary();launcher.notice('تعذّر تشغيل اللعبة. جرّب لعبة تانية.');}}});
+      adapter.setLighting(sceneLook.value);adapter.setPalette(scenePalette);
+    }
+    try{await adapter.load();adapter.setQuality($('renderQuality').value);return {adapter,host};}
+    catch(error){adapter?.dispose?.();host?.remove();throw error;}
+  })();
+  gameCache.set(entry.slug,pending);
+  try{return await pending;}catch(error){gameCache.delete(entry.slug);throw error;}
+}
+async function selectSimpleGame(slug){
+  const entry=findGame(slug);if(!entry)return;
+  const version=++selectionVersion;game?.pause(true);simplePendingStart=false;simpleScreen='loading';currentGame=entry;
+  $('pausePanel').hidden=true;$('resultPanel').hidden=true;launcher.notice('');refreshSimpleView();
+  try{
+    const loaded=await simpleGame(entry);if(version!==selectionVersion)return;
+    for(const host of gameMount.children)host.hidden=host!==loaded.host;
+    game=loaded.adapter;selectedGame=entry.engine==='arcade'?entry:null;currentGame=entry;failed=false;
+    document.body.classList.toggle('arcade-game',!!selectedGame);gameMount.hidden=!selectedGame;
+    $('world').hidden=!!selectedGame;document.title='Laser Lab · '+entry.title;
+    const url=new URL(location.href);url.searchParams.set('game',entry.slug);url.searchParams.set('launcher','1');history.replaceState(null,'',url);
+    simpleScreen='game';start();
+  }catch(error){if(version!==selectionVersion)return;console.error(error);openSimpleLibrary();launcher.notice('تعذّر فتح اللعبة. جرّب لعبة تانية.');}
+}
+function initializeSimple(){
+  launcher=new PlayerLauncher($('playfield'),listGames(),{select:selectSimpleGame,
+    touch:()=>{simpleTouch=true;simpleReady=false;autoCamera?.stop();tracker.stop();unlockAudio();if(simplePendingStart)start();refreshSimpleView();},
+    home:openSimpleLibrary,pause:togglePause,fullscreen:maximizeSimple});
+  refreshSimpleView();document.title='Laser Lab · الألعاب';
+  document.addEventListener('click',event=>{
+    const link=event.target.closest('a[href]');if(!link||!$('playfield').contains(link))return;
+    const url=new URL(link.href,location.href),home=new URL('./',import.meta.url);
+    if(url.origin===home.origin&&url.pathname===home.pathname){event.preventDefault();event.stopPropagation();openSimpleLibrary();}
+  },true);
+  autoCamera=new AutoCamera({attempt:startSimpleCamera,state:()=>({opening:tracker.opening,ready:!!(tracker.stream&&tracker.ready),analysisReady:!!tracker.frameDetector,error:tracker.error,errorCode:tracker.errorCode})});
+  document.addEventListener('pointerdown',()=>{unlockAudio();if(fullscreenNeedsGesture)maximizeSimple();if(!simpleTouch)autoCamera.interact();},{passive:true});
+  document.addEventListener('fullscreenchange',()=>launcher.fullscreen(!!document.fullscreenElement));
+  document.addEventListener('webkitfullscreenchange',()=>launcher.fullscreen(!!document.webkitFullscreenElement));
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!simpleTouch)autoCamera.wake();});
+  navigator.mediaDevices?.addEventListener?.('devicechange',()=>{if(!simpleTouch)autoCamera.wake();});
+  navigator.permissions?.query({name:'camera'}).then(permission=>{
+    autoCamera.permissionChanged(permission.state);permission.onchange=()=>autoCamera.permissionChanged(permission.state);
+  }).catch(()=>{});
+  window.addEventListener('pagehide',()=>autoCamera.stop());
+  window.addEventListener('pageshow',()=>{if(!simpleTouch)autoCamera.start();});
+  if(parameters.get('game'))selectSimpleGame(requestedSlug);
+  maximizeSimple();autoCamera.start();
 }
 initialize();requestAnimationFrame(loop);

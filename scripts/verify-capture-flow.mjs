@@ -36,17 +36,18 @@ await camera.beginAuto();camera.scanningAfter=0;camera.nextFrameScan=0;camera.dr
 for(let i=0;i<3;i++){camera.lastTick=0;camera.nextFrameScan=0;await camera.tick(performance.now()+100);}
 assert(camera.matrix);assert.equal(camera.calibrating,false);assert.deepEqual(events.at(-1),[false,true]);assert.equal(camera.receivedFrames,23);assert.equal(camera.busy,false);
 
-// Continue scanning with the panel hidden and update a moving display without
-// calling save() again, closing UI, or rearming a held laser beam.
+// Scan continuously but freeze the aim through jitter and missed borders.
+// Only a clear move, confirmed in three scans, changes the saved mapping.
 let found=points;camera.frameDetector.detect=()=>found;camera.latched=true;
 const original=camera.corners.map(p=>({...p})),beforeChecks=camera.frameChecks,beforeUpdates=camera.frameUpdates,beforeEvents=events.length;
 found=points.map(p=>({x:p.x+.015,y:p.y}));camera.nextFrameScan=0;camera.scanFrame({},performance.now()+300);
-assert(camera.frameChecks>beforeChecks);assert(camera.frameUpdates>beforeUpdates);assert(camera.corners[0].x>original[0].x);assert.equal(camera.latched,true);assert.equal(events.length,beforeEvents);
-// Loss marks the last mapping unusable, then the same stream reacquires it.
+assert(camera.frameChecks>beforeChecks);assert.equal(camera.frameUpdates,beforeUpdates);assert.deepEqual(camera.corners,original);assert.equal(camera.latched,true);assert.equal(events.length,beforeEvents);
+// Missing the border for a long time keeps the calibration and gameplay live.
 const lostAt=camera.lastFrameFound+1500;found=null;camera.nextFrameScan=0;camera.scanFrame({},lostAt);camera.updateTrackingStatus(lostAt);
-assert.equal(camera.trackingState,'lost');assert.equal(camera.mappingUsable(lostAt),false);assert.match(elements.get('frameTrackingStatus').textContent,/مفقود/);
-found=points.map(p=>({x:p.x-.04,y:p.y}));
-for(let i=0;i<3;i++){camera.nextFrameScan=0;camera.scanFrame({},lostAt+300+i*300);}
+assert.equal(camera.trackingState,'held');assert.equal(camera.mappingUsable(lostAt+60000),true);assert.deepEqual(camera.corners,original);
+found=points.map(p=>({x:p.x-.08,y:p.y}));
+for(let i=0;i<2;i++){camera.nextFrameScan=0;camera.scanFrame({},lostAt+300+i*300);assert.deepEqual(camera.corners,original,'an isolated new frame cannot move the aim');}
+camera.nextFrameScan=0;camera.scanFrame({},lostAt+900);assert.deepEqual(camera.corners,found);assert(camera.frameUpdates>beforeUpdates);assert.equal(camera.latched,true);
 camera.updateTrackingStatus(lostAt+900);assert.equal(camera.trackingState,'tracking');assert(camera.mappingUsable(lostAt+900));
 // Candidate ROI is passed to the laser detector. The raw image is never blacked
 // out, and a found point can trigger again only after a genuine blank gap.
@@ -57,16 +58,17 @@ for(let i=0;i<2;i++){camera.lastTick=0;await camera.tick(performance.now()+100);
 assert.equal(shots.length,1);assert.equal(fillCount,0);
 camera.detector.detect=()=>null;camera.lastTick=0;await camera.tick(performance.now()+100);assert.equal(camera.latched,false,'one fresh blank image rearms even a brief interruption');
 camera.detector.detect=()=>({x:.4,y:.4});camera.lastTick=0;await camera.tick(performance.now()+100);assert.equal(shots.length,2);
-// A lost mapping blocks shots even if the red/green spot remains visible.
-camera.lastFrameFound=performance.now()-1600;camera.lastTick=0;camera.latched=false;await camera.tick(performance.now()+100);assert.equal(shots.length,2);
+// Retained calibration still permits a fresh pulse after the border disappears.
+camera.lastFrameFound=performance.now()-60000;camera.lastTick=0;camera.latched=false;await camera.tick(performance.now()+100);assert.equal(shots.length,3);
+shots=[];sounds=[];
 
 // Old worker replies must never fire a delayed shot after recalibration/restart.
 const fresh={epoch:camera.epoch,generation:camera.generation,capturedAt:performance.now(),matrix:camera.matrix,spot:{x:.4,y:.4},ms:2};camera.lastFrameFound=performance.now();camera.latched=false;
-camera.receiveSpot({...fresh,epoch:fresh.epoch-1});camera.receiveSpot({...fresh,generation:fresh.generation-1});camera.receiveSpot({...fresh,capturedAt:performance.now()-500});assert.equal(shots.length,2);
-camera.receiveSpot(fresh);assert.equal(shots.length,3);
+camera.receiveSpot({...fresh,epoch:fresh.epoch-1});camera.receiveSpot({...fresh,generation:fresh.generation-1});camera.receiveSpot({...fresh,capturedAt:performance.now()-500});assert.equal(shots.length,0);
+camera.receiveSpot(fresh);assert.equal(shots.length,1);
 // Moving a held beam across many targets never fires or sounds again.
 for(let i=0;i<120;i++)camera.receiveSpot({...fresh,capturedAt:performance.now(),spot:{x:.3+(i%20)*.02,y:.4}});
-assert.equal(shots.length,3);assert.deepEqual(sounds,['shot','shot','shot']);
+assert.equal(shots.length,1);assert.deepEqual(sounds,['shot']);
 // A paused/stalled feed or an old blank reply is not evidence of release.
 for(const result of [
   {...fresh,spot:null,capturedAt:performance.now()-500},
@@ -76,22 +78,22 @@ for(const result of [
 ])camera.receiveSpot(result);
 const readFrame=camera.readFrame;camera.readFrame=async()=>null;camera.lastTick=0;await camera.tick(performance.now()+100);camera.readFrame=readFrame;
 assert(camera.latched);
-camera.receiveSpot({...fresh,capturedAt:performance.now()});assert.equal(shots.length,3);
+camera.receiveSpot({...fresh,capturedAt:performance.now()});assert.equal(shots.length,1);
 // Loss of the border, or moving the still-visible beam outside it, cannot
 // turn a held laser into automatic fire when it comes back inside.
 camera.lastFrameFound=performance.now()-1600;camera.receiveSpot({...fresh,capturedAt:performance.now()});
 camera.lastFrameFound=performance.now();camera.receiveSpot({...fresh,capturedAt:performance.now(),spot:{x:0,y:0}});
-camera.receiveSpot({...fresh,capturedAt:performance.now()});assert.equal(shots.length,3);
+camera.receiveSpot({...fresh,capturedAt:performance.now()});assert.equal(shots.length,1);
 // A genuine blank and reappearance fires once more, without a time delay.
 camera.receiveSpot({...fresh,capturedAt:performance.now(),spot:null});assert.equal(camera.latched,false);
 camera.receiveSpot({...fresh,capturedAt:performance.now()});camera.receiveSpot({...fresh,capturedAt:performance.now()});
-assert.equal(shots.length,4);assert.equal(sounds.length,4);
+assert.equal(shots.length,2);assert.equal(sounds.length,2);
 // Paused and rejected game input never plays gunfire feedback.
 game.paused=true;assert.equal(shootWithFeedback(game,{x:.5,y:.5},name=>sounds.push(name)),false);game.paused=false;
 assert.equal(shootWithFeedback({...game,shoot:()=>({kind:'ignored'})},{x:.5,y:.5},name=>sounds.push(name)),false);
 assert.equal(shootWithFeedback({...game,state:'finished'},{x:.5,y:.5},name=>sounds.push(name)),false);
 assert.equal(shootWithFeedback(game,{x:NaN,y:.5},name=>sounds.push(name)),false);
-assert.equal(shots.length,4);assert.equal(sounds.length,4);
+assert.equal(shots.length,2);assert.equal(sounds.length,2);
 // Prefer fresh decoded video, and fall back to ImageCapture after it stalls.
 camera.lastVideo=-1;camera.lastVideoAt=0;const videoFrame=await camera.readFrame(performance.now());assert.equal(videoFrame.source,camera.video);assert.equal(await camera.readFrame(performance.now()),null);camera.lastVideoAt=performance.now()-250;const trackFrame=await camera.readFrame(performance.now());assert.equal(camera.captureMode,'track');trackFrame.close();
 // A stalled live video must be restarted during the game, outside calibration.
@@ -125,4 +127,4 @@ await camera.tick(performance.now()+100);
 assert.equal(fullDraws,0,'skip the full-resolution transfer when only the border worker is ready');
 assert.equal(frameDraws,1);
 camera.stop();clearInterval(camera.watchTimer);
-console.log('PASS: frozen video capture via track; video fallback; timed-out bitmap cleanup; no-frame watchdog; indefinite live-camera search; three-frame homography lock; continuous motion/loss/reacquisition; raw ROI and one-shot laser input without currentTime advancement; in-game camera recovery, stable resolution changes, and capped background scanning.');
+console.log('PASS: frozen video capture via track; video fallback; timed-out bitmap cleanup; no-frame watchdog; indefinite live-camera search; three-frame lock and confirmed large motion; jitter ignored and coordinates held through missing borders; raw ROI and one-shot laser input; in-game camera recovery, stable resolution changes, and capped background scanning.');

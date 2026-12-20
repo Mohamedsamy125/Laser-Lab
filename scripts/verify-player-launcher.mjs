@@ -49,10 +49,15 @@ picture(null);picture({x:.85,y:.85});picture({x:.85,y:.85});assert.equal(scrolls
 picture(null);picture({x:.2,y:.4});assert.equal(choices,1);assert.equal(mode,'game');assert.equal(gameShots,0);
 picture({x:.2,y:.4});picture({x:.5,y:.5});assert.equal(gameShots,0,'a library selection cannot leak into the newly started game');
 picture(null);picture({x:.5,y:.5});picture({x:.5,y:.5});assert.equal(gameShots,1);
-picture(null);camera.lastFrameFound=performance.now()-1600;picture({x:.5,y:.5});assert.equal(gameShots,1,'frame loss blocks game and menu shots');
+picture(null);camera.lastFrameFound=performance.now()-60000;picture({x:.5,y:.5});assert.equal(gameShots,2,'retained coordinates keep the menu and game usable without the border');
 camera.lastFrameFound=performance.now();picture({x:.5,y:.5});assert.equal(gameShots,2);
 picture(null);picture({x:.5,y:.5},{capturedAt:performance.now()-500});assert.equal(gameShots,2,'a stale camera result never clicks UI or shoots');
 retry.hidden=false;mode='result';picture(null);picture({x:.5,y:.4});picture({x:.5,y:.4});assert.equal(restarts,1,'laser can restart a completed game once');
+retry.hidden=true;
+for(const uv of [{x:.001,y:.001},{x:.999,y:.001},{x:.999,y:.999},{x:.001,y:.999}]){
+  const before=gameShots;picture(null);picture(uv);
+  assert.equal(gameShots,before+1,'every inner corner remains shootable with no extra safe inset');
+}
 camera.stop();clearInterval(camera.watchTimer);
 
 const bootstrap=await readFile(new URL('../dist/library.js',import.meta.url),'utf8');
@@ -77,6 +82,8 @@ const state={simpleTouch:false,simpleReady:true,simpleScreen:'game',simplePendin
 const context=vm.createContext(state);
 vm.runInContext(host.slice(host.indexOf('function refreshSimpleView()'),host.indexOf('async function startSimpleCamera()')),context);
 const ready={active:true,calibrated:true,calibrating:false,tracking:'tracking',error:''};
+state.onSimpleStatus({...ready,tracking:'held'});assert.deepEqual(paused,[]);assert.equal(views.at(-1),'game','a missed border never hides or pauses the game');
+state.onSimpleStatus({...ready,tracking:'manual'});assert.deepEqual(paused,[]);
 state.onSimpleStatus({...ready,tracking:'lost'});assert.deepEqual(paused,[true]);assert.equal(views.at(-1),'setup');
 state.onSimpleStatus({...ready,tracking:'lost'});assert.deepEqual(paused,[true],'continued loss pauses only once');
 state.onSimpleStatus(ready);assert.deepEqual(paused,[true,false]);assert.equal(views.at(-1),'game');

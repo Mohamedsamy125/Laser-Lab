@@ -1,4 +1,4 @@
-export const MAX_ENERGY = 8, HIT_ENERGY = 1.5, REACTOR_RADIUS = 91, MAX_BREACHES = 3;
+export const MAX_ENERGY = 12, HIT_ENERGY = 1.5, REACTOR_RADIUS = 91, MAX_BREACHES = 3, START_GRACE = 3;
 export const ENEMIES = {
   arachnid: { size: 126, speed: 62, hp: 1, attackTime: .48 },
   mutant: { size: 150, speed: 43, hp: 2, attackTime: .72 },
@@ -33,7 +33,7 @@ export class ReactorSiege {
   get center(){return {x:this.width/2,y:this.height/2};}
   start() {
     this.state='playing';this.energy=MAX_ENERGY;this.elapsed=0;this.kills=0;this.enemies=[];this.effects=[];
-    this.damageFlash=0;this.breaches=0;this.lossReason=null;this.nextId=1;this.beginWave(1);
+    this.damageFlash=0;this.breaches=0;this.lossReason=null;this.nextId=1;this.beginWave(1);this.startGrace=START_GRACE;
   }
   beginWave(wave) {
     this.wave=wave;this.settings=waveSettings(wave);this.phase='active';this.remaining=this.settings.count;
@@ -62,6 +62,8 @@ export class ReactorSiege {
   advance(dt) {
     this.elapsed+=dt;this.damageFlash=Math.max(0,this.damageFlash-dt);
     this.effects=this.effects.filter(effect=>(effect.age+=dt)<effect.duration);
+    // Let the first frame and the laser settle before enemies or timer move.
+    if(this.startGrace>1e-8){this.startGrace=Math.max(0,this.startGrace-dt);return;}
     if(this.phase==='intermission') {
       this.intermission-=dt;
       if(this.intermission<=1e-8){this.beginWave(this.wave+1);return 'wave-start';}

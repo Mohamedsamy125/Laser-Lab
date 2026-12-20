@@ -23,7 +23,11 @@ export class PlayerLauncher {
       const button=document.createElement('button');button.type='button';button.textContent=label;button.onclick=action;this.tools.append(button);
     }
     mount.append(this.tools);this.pauseButton=this.tools.children[1];
-    const preview=document.getElementById('cameraDisplay');if(preview)this.root.querySelector('#easyScan').prepend(preview);
+    const scan=this.root.querySelector('#easyScan');
+    const preview=document.getElementById('cameraDisplay'),overlay=document.getElementById('cameraOverlay');
+    if(preview)scan.prepend(preview);if(overlay)scan.append(overlay);
+    // Show the detected inner border, rather than a fixed central safe box.
+    scan.querySelector('.easy-scan-corners')?.remove();
   }
   scroll(direction){this.list.scrollBy({top:direction*Math.max(160,this.list.clientHeight*.8),behavior:'smooth'});}
   updateScroll(){this.up.disabled=this.list.scrollTop<=2;this.down.disabled=this.list.scrollTop+this.list.clientHeight>=this.list.scrollHeight-2;}

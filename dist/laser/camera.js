@@ -119,15 +119,17 @@ export class LaserCamera {
     this.matrix=matrix;this.corners=points;this.mappingSource=label==='يدوية'?'manual':'auto';this.lastFrameFound=performance.now();this.calibrating=false;this.manual=false;this.pickingFrame=false;this.frozen=null;this.captureAt=0;this.latched=true;this.lastSeen=performance.now();this.points=[];
     $('manualHint').hidden=true;$('cameraSurface').classList.remove('manual-mode');$('calibrationBadge').textContent='✓ معايرة '+label;this.callbacks.calibrating?.(false,true);this.callbacks.toast?.('المعايرة جاهزة. كل ظهور جديد لليزر يحسب طلقة.');this.updateUI();return true;
   }
-  mappingUsable(now){return !!this.matrix&&(this.mappingSource==='manual'||now-this.lastFrameFound<=1200);}
+  // Keep the last confirmed inner frame until a new position is confirmed.
+  // A missed border scan is not evidence that the phone or screen moved.
+  mappingUsable(){return !!this.matrix;}
   updateTrackingStatus(now){
-    const active=!!(this.stream&&this.ready||this.demo),state=!active?'off':this.mappingSource==='manual'&&now-this.lastFrameFound>1200?'manual':this.matrix&&now-this.lastFrameFound<=1200?'tracking':this.matrix?'lost':'searching';
+    const active=!!(this.stream&&this.ready||this.demo),state=!active?'off':this.mappingSource==='manual'?'manual':this.matrix?(now-this.lastFrameFound<=1200?'tracking':'held'):'searching';
     const changed=state!==this.trackingState;this.trackingState=state;
-    const labels={off:'تتبّع الإطار متوقف',searching:'بحث مستمر عن الإطار',tracking:'الإطار متتبّع مباشرة',lost:'الإطار مفقود · جاري البحث',manual:'أركان يدوية · البحث التلقائي مستمر'};
+    const labels={off:'تتبّع الإطار متوقف',searching:'بحث مستمر عن الإطار',tracking:'الإطار ثابت · فحص الحركة مستمر',held:'إحداثيات الشاشة محفوظة · البحث مستمر',manual:'أركان يدوية · البحث التلقائي مستمر'};
     $('frameTrackingStatus').textContent=labels[state];$('frameTrackingStatus').dataset.state=state;
     $('frameTrackingCount').textContent=this.frameChecks?'فحص '+this.frameChecks+' · تحديث '+this.frameUpdates:'يتم تحديث الأركان طوال التشغيل';
-    if(state==='lost'){this.callbacks.aim?.(null);$('calibrationBadge').textContent='الإطار مفقود · التصويب متوقف مؤقتًا';}else if(state==='off')this.callbacks.aim?.(null);
-    else if(state==='tracking')$('calibrationBadge').textContent='✓ الأركان بتتحدّث باستمرار';
+    if(state==='off')this.callbacks.aim?.(null);
+    else if(state==='tracking'||state==='held')$('calibrationBadge').textContent='✓ إحداثيات الشاشة محفوظة';
     if(changed)this.updateUI();
   }
   laserBlocked(){
@@ -152,17 +154,22 @@ export class LaserCamera {
   }
   acceptFrame(found,now){
       if(!found){this.trackingStable=0;this.trackingCandidate=null;this.stable=0;this.nextFullScan=0;return;}
-      const close=(a,b,limit)=>a&&b&&a.every((p,i)=>Math.hypot(p.x-b[i].x,p.y-b[i].y)<limit);
-      this.trackingStable=close(found,this.trackingCandidate,.025)?this.trackingStable+1:1;this.trackingCandidate=found;this.candidate=found;this.stable=this.trackingStable;
-      const smooth=!!this.corners&&close(found,this.corners,.04);
-      if((!smooth||this.calibrating)&&this.trackingStable<3)return;
-      const points=smooth?found.map((p,i)=>({x:this.corners[i].x*.4+p.x*.6,y:this.corners[i].y*.4+p.y*.6})):found;
-      const matrix=homography(points);if(!matrix)return;
+      const matrix=homography(found);if(!matrix)return;
+      const movement=(transform,points)=>Math.max(...points.map((p,i)=>{const q=projectPoint(transform,p);return q?Math.hypot(q.x-Number(i===1||i===2),q.y-Number(i>=2)):Infinity;}));
+      // Measure relative to the screen, not the whole camera image. Small
+      // vibration never drifts the saved aim, even when the TV appears small.
+      if(this.matrix&&!this.calibrating&&movement(this.matrix,found)<.045){
+        this.lastFrameFound=now;this.trackingStable=0;this.trackingCandidate=null;return;
+      }
+      const previous=homography(this.trackingCandidate);
+      this.trackingStable=previous&&movement(previous,found)<.025?this.trackingStable+1:1;
+      this.trackingCandidate=found;this.candidate=found;this.stable=this.trackingStable;
+      if(this.trackingStable<3)return;
       this.frameUpdates++;this.lastFrameFound=now;
-      if(this.calibrating){this.save(points,'تلقائية');return;}
+      if(this.calibrating){this.save(found,'تلقائية');return;}
       // Updating the homography must not reset the shot latch: a held beam
       // remains one shot while the phone moves or the frame is refreshed.
-      this.corners=points;this.matrix=matrix;this.mappingSource='auto';
+      this.corners=found;this.matrix=matrix;this.mappingSource='auto';
   }
   manualTap(event){
     if(!this.manual&&!this.pickingFrame)return;const fit=this.fit();if(!fit)return;
@@ -186,7 +193,7 @@ export class LaserCamera {
     this.pickingFrame=false;this.frozen=null;this.manualHint();this.updateUI();
     this.callbacks.toast?.('اتحدد لون الإطار من الكاميرا. جاري التقاط الأركان.');this.beginAuto();
   }
-  fit(){const box=$('cameraSurface').getBoundingClientRect(),w=this.processing.width,h=this.processing.height;if(!box.width||!w||!h)return null;const s=Math.min(box.width/w,box.height/h);return {box,x:(box.width-w*s)/2,y:(box.height-h*s)/2,w:w*s,h:h*s};}
+  fit(){const surface=this.display.parentElement?.id==='easyScan'?this.display.parentElement:$('cameraSurface'),box=surface.getBoundingClientRect(),w=this.display.width||this.processing.width,h=this.display.height||this.processing.height;if(!box.width||!w||!h)return null;const s=Math.min(box.width/w,box.height/h);return {box,x:(box.width-w*s)/2,y:(box.height-h*s)/2,w:w*s,h:h*s};}
   drawPreview(cameraFrame){
     if(!this.preview)return;const now=performance.now();if(now-this.lastPreviewDraw<100&&!this.frozen)return;this.lastPreviewDraw=now;const source=this.frozen||cameraFrame?.source||this.processing;
     const sw=this.frozen?.width||cameraFrame?.width||this.processing.width,sh=this.frozen?.height||cameraFrame?.height||this.processing.height;

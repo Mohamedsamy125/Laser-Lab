@@ -17,6 +17,16 @@ body.simple-player.launcher-open #pausePanel,body.simple-player.launcher-open #r
 
 .simple-game-host{position:absolute;inset:0;overflow:hidden}.simple-game-host[hidden]{display:none!important}
 
+/* One blue, non-white control palette across every game and result screen. */
+body.simple-player{--text:#6c8da9;--cyan:#638bad;--line:#2c4967}
+body.simple-player button:focus-visible,body.simple-player a:focus-visible{outline:2px solid #365d86;outline-offset:3px}
+body.simple-player .easy-game-tools button{min-height:48px;min-width:82px;background:#0b1a2e;color:#5c83ac;border-color:#213d60}
+body.simple-player .easy-game-tools button:hover{background:#122b47}
+body.simple-player #gameMount button,body.simple-player .center-panel button{color:#6289b1;background:#112740;border-color:#254768}
+body.simple-player #gameMount a{color:#6389af}
+body.simple-player #aim{z-index:40;pointer-events:none}
+#easyScan #cameraOverlay{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}
+
 /* Camera discovery is the whole startup screen, with a small guidance panel. */
 .easy-launcher .easy-setup{position:relative;display:block;height:100%;max-width:none;padding:0}
 .easy-launcher .easy-scan{position:absolute;inset:0;width:100%;height:100%;max-height:none;aspect-ratio:auto;border:0}

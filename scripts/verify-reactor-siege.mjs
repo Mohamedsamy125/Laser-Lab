@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { ReactorSiege, MAX_ENERGY, HIT_ENERGY, ENEMIES, REACTOR_RADIUS, MAX_BREACHES, waveSettings, arenaFor, spriteUV } from '../dist/games/reactor-siege/model.js';
+import { ReactorSiege, MAX_ENERGY, HIT_ENERGY, ENEMIES, REACTOR_RADIUS, MAX_BREACHES, START_GRACE, waveSettings, arenaFor, spriteUV } from '../dist/games/reactor-siege/model.js';
 import { ART_FILES, gradePixels, maskContains } from '../dist/games/reactor-siege/art.js';
 import { ArcadeGame, findGame } from '../dist/games/catalog.js';
 import { LaserSpotDetector } from '../dist/laser/index.js';
@@ -11,7 +11,9 @@ for(const [key,file] of Object.entries(ART_FILES)) {
   if(key==='arachnid'||key==='mutant')assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[2048,768]);
   assert(png.length>0);
 }
-const run=new ReactorSiege({random:()=>.5});run.start();run.step(.5);
+const run=new ReactorSiege({random:()=>.5});run.start();run.step(START_GRACE);
+assert.equal(run.energy,MAX_ENERGY);assert.equal(run.enemies.length,0);assert.equal(run.breaches,0);assert.equal(run.state,'playing','startup gives three full seconds without danger');
+run.step(.5);
 assert.equal(run.enemies.length,1);assert(run.energy<MAX_ENERGY);
 const first=run.enemies[0];first.x=run.width/2+220;first.y=run.height/2;
 const energy=run.energy;
@@ -24,14 +26,14 @@ assert(run.enemies.includes(heavy));assert.equal(run.shoot(300,300),'hit');asser
 
 // All four entry edges appear, incoming motion approaches the reactor, and
 // an attacking enemy consumes one chance after a reaction window.
-const sides=new ReactorSiege({random:()=>.5});sides.start();const edges=new Set();
+const sides=new ReactorSiege({random:()=>.5});sides.start();sides.step(START_GRACE);const edges=new Set();
 for(let i=0;i<4;i++) {
   const e=sides.spawn();edges.add(e.x<0?'left':e.x>sides.width?'right':e.y<0?'top':'bottom');
   const distance=Math.hypot(e.x-sides.center.x,e.y-sides.center.y);sides.spawnIn=100;
   sides.step(.1);assert(Math.hypot(e.x-sides.center.x,e.y-sides.center.y)<distance);
 }
 assert.equal(edges.size,4);
-const attack=new ReactorSiege();attack.start();attack.spawnIn=999;
+const attack=new ReactorSiege();attack.start();attack.step(START_GRACE);attack.spawnIn=999;
 const e=attack.spawn();e.x=attack.center.x+REACTOR_RADIUS+e.size*.2-1;e.y=attack.center.y;
 attack.step(.01);assert.equal(e.motion,'attacking');const before=attack.energy;
 attack.step(ENEMIES[e.type].attackTime+.02);assert(!attack.enemies.includes(e));
@@ -41,7 +43,7 @@ attack.step(.1);assert.equal(attack.breaches,1,'one enemy cannot cost two chance
 
 // The third breach loses, regardless of enemy type or remaining timer.
 // Chances persist between waves and return only with a new game.
-const chances=new ReactorSiege();chances.start();chances.spawnIn=999;
+const chances=new ReactorSiege();chances.start();chances.step(START_GRACE);chances.spawnIn=999;
 for(let arrival=1;arrival<=MAX_BREACHES;arrival++) {
   chances.spawned=arrival===2?2:0;const enemy=chances.spawn();
   enemy.motion='attacking';enemy.animationTime=ENEMIES[enemy.type].attackTime-.005;
@@ -53,16 +55,16 @@ for(let arrival=1;arrival<=MAX_BREACHES;arrival++) {
 }
 assert.equal(chances.state,'lost');assert.equal(chances.lossReason,'breaches');assert(chances.energy>0);
 assert.equal(chances.shoot(100,100),'ignored');chances.start();assert.equal(chances.breaches,0);assert.equal(chances.lossReason,null);
-const simultaneous=new ReactorSiege();simultaneous.start();simultaneous.spawnIn=999;
+const simultaneous=new ReactorSiege();simultaneous.start();simultaneous.step(START_GRACE);simultaneous.spawnIn=999;
 for(let i=0;i<4;i++) {
   const enemy=simultaneous.spawn();enemy.motion='attacking';enemy.animationTime=ENEMIES[enemy.type].attackTime-.005;
 }
 assert.equal(simultaneous.step(.01),'lost');assert.equal(simultaneous.breaches,3,'simultaneous arrivals stop at the third breach');
 
 for(const dt of [1/60,.08,10]) {
-  const idle=new ReactorSiege();idle.start();let event;
+  const idle=new ReactorSiege();idle.start();idle.spawnIn=999;let event;
   for(let frame=0;frame<1000 && idle.state==='playing';frame++)event=idle.step(dt);
-  assert.equal(event,'lost');assert.equal(idle.state,'lost');assert.equal(idle.energy,0);assert.equal(idle.lossReason,'energy');
+  assert.equal(event,'lost');assert.equal(idle.state,'lost');assert.equal(idle.lossReason,'energy');assert.equal(idle.energy,0);assert(idle.elapsed>=START_GRACE+MAX_ENERGY-.02,'the full timer follows the startup grace');
   const frozen=JSON.stringify(idle);idle.step(2);assert.equal(JSON.stringify(idle),frozen);
   assert.equal(idle.shoot(20,20),'ignored');idle.start();assert.equal(idle.energy,MAX_ENERGY);assert.equal(idle.wave,1);
 }

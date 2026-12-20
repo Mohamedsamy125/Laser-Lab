@@ -149,6 +149,10 @@ for (const [shade, background, hasCore] of [
 for(const input of [paleGlow([210,210,210]),paleGlow([7,0,1],[2,4,6],false),paleGlow([21,105,133])]){
   assert.equal(coreHaloDetector.detect(input.data,input.width,input.height),null,'reject white-only glare, near-black noise and blue-green scene lights');
 }
+for(const shade of [[245,242,244],[160,157,159],[78,74,77]]){
+  const input=paleGlow(shade,[14,25,40],false);
+  assert.equal(coreHaloDetector.detect(input.data,input.width,input.height),null,'near-neutral camera fringes around interface text must not latch the trigger');
+}
 const coreHaloFrame=paleGlow([244,110,206]);
 assert.equal(coreHaloDetector.detect(coreHaloFrame.data,coreHaloFrame.width,coreHaloFrame.height,[{x:.02,y:.05},{x:.25,y:.05},{x:.25,y:.90},{x:.02,y:.90}]),null,'reject a laser outside the calibrated frame');
 const edgeFrame=new Uint8ClampedArray(640*480*4);

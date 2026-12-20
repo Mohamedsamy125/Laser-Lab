@@ -171,8 +171,8 @@ function pointerShot(event) {
   if(simpleMode&&((!simpleReady&&!simpleTouch)||simpleScreen!=='game'))return;
   unlockAudio();const r=aimCanvas.getBoundingClientRect();shootWithFeedback(game,{x:(event.clientX-r.left)/r.width,y:(event.clientY-r.top)/r.height},sound);
 }
-aimCanvas.onpointerdown=pointerShot;
-gameMount.onpointerdown=pointerShot;
+if(simpleMode)$('playfield').addEventListener('pointerdown',pointerShot);
+else{aimCanvas.onpointerdown=pointerShot;gameMount.onpointerdown=pointerShot;}
 document.addEventListener('keydown',e=>{
   if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName))return;
   if(!selectedGame&&e.key.toLowerCase()==='r')game?.reload();if(e.key==='Escape'){if(!$('drawer').hidden)closeSettings();else togglePause();}
@@ -180,12 +180,12 @@ document.addEventListener('keydown',e=>{
 });
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&game&&['playing','countdown','transition','cleared'].includes(game.state))game.pause(true);});
 function drawAim(now){
-  const activeAim = aim && game?.state === 'playing' && !game.paused;
+  const activeAim = aim && (simpleMode?simpleReady&&!simpleTouch&&['library','game'].includes(simpleScreen):game?.state==='playing'&&!game.paused);
   const visible=!!(activeAim||marker&&now<marker.until);if(!visible&&!aimWasVisible)return;aimWasVisible=visible;
   const r=aimRect,ratio=1,w=Math.round(r.width*ratio),h=Math.round(r.height*ratio);
   if(aimCanvas.width!==w||aimCanvas.height!==h){aimCanvas.width=w;aimCanvas.height=h;}ctx.clearRect(0,0,w,h);
   if(activeAim){
-    const x=aim.x*w,y=aim.y*h;ctx.strokeStyle='#558f8e';ctx.lineWidth=1.5*ratio;ctx.beginPath();ctx.arc(x,y,8*ratio,0,Math.PI*2);ctx.moveTo(x-14*ratio,y);ctx.lineTo(x-5*ratio,y);ctx.moveTo(x+5*ratio,y);ctx.lineTo(x+14*ratio,y);ctx.moveTo(x,y-14*ratio);ctx.lineTo(x,y-5*ratio);ctx.moveTo(x,y+5*ratio);ctx.lineTo(x,y+14*ratio);ctx.stroke();
+    const x=aim.x*w,y=aim.y*h;ctx.strokeStyle='#3d6d9d';ctx.lineWidth=1.5*ratio;ctx.beginPath();ctx.arc(x,y,8*ratio,0,Math.PI*2);ctx.moveTo(x-14*ratio,y);ctx.lineTo(x-5*ratio,y);ctx.moveTo(x+5*ratio,y);ctx.lineTo(x+14*ratio,y);ctx.moveTo(x,y-14*ratio);ctx.lineTo(x,y-5*ratio);ctx.moveTo(x,y+5*ratio);ctx.lineTo(x,y+14*ratio);ctx.stroke();
   }
   if(marker&&now<marker.until){const x=marker.uv.x*w,y=marker.uv.y*h,a=5*ratio,b=12*ratio;ctx.strokeStyle=['hit','headshot'].includes(marker.kind)?'#5b928e':'#768b78';ctx.lineWidth=2*ratio;ctx.beginPath();for(const [dx,dy]of[[-1,-1],[1,-1],[1,1],[-1,1]]){ctx.moveTo(x+dx*a,y+dy*a);ctx.lineTo(x+dx*b,y+dy*b);}ctx.stroke();}
 }
@@ -275,7 +275,7 @@ function refreshSimpleView(){
 }
 function onSimpleStatus(status){
   if(!launcher||simpleTouch)return;
-  simpleReady=!!(status.active&&status.calibrated&&!status.calibrating&&status.tracking==='tracking'&&!status.error);
+  simpleReady=!!(status.active&&status.calibrated&&!status.calibrating&&['tracking','held','manual'].includes(status.tracking)&&!status.error);
   if(!simpleReady){
     if(simpleScreen==='game'&&game&&!game.paused&&!['ready','loading','finished','lost','won'].includes(game.state)){simpleTrackingPause=true;game.pause(true);}
     const message=status.error?(status.error.includes('HTTPS')?'افتح اللعبة من رابط HTTPS لتشغيل الكاميرا.':

@@ -5,7 +5,9 @@ const RED_ORANGE_DEGREES = 25;
 const PINK_DEGREES = 70;
 
 function isRedPink(r, g, b) {
-  if (r <= g || Math.max(r, b) < MIN_HALO_BRIGHTNESS) return false;
+  // Camera compression / white balance gives neutral text tiny red fringes.
+  // Require actual red chroma; retain pale pink and dark one-pixel beams.
+  if (r - g < 6 || Math.max(r, b) < MIN_HALO_BRIGHTNESS) return false;
   if (b > r) return 60 * (r - g) >= (120 - PINK_DEGREES) * (b - g);
   if (b >= g) return true;
   return 60 * (g - b) <= RED_ORANGE_DEGREES * (r - b);

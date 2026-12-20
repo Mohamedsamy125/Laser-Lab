@@ -243,7 +243,9 @@ export class FrameDetector {
             const contour=contours.get(i),outer=contours.get(parent);
             try{
               const area=cv.contourArea(contour),outerArea=cv.contourArea(outer);
-              if(area<=width*height*.025||outerArea<=bestOuter||area<outerArea*.35||area>=outerArea*.995)continue;
+              // Prefer the largest inner opening. A broader blue color pass
+              // must not replace it with a smaller hole inside game scenery.
+              if(area<=bestArea||outerArea<bestOuter*.98||area<outerArea*.35||area>=outerArea*.995)continue;
               const box=cv.boundingRect(outer);
               if(box.x<1||box.y<1||box.x+box.width>=width||box.y+box.height>=height)continue;
               const approximation=new cv.Mat();

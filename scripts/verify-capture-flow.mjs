@@ -127,4 +127,16 @@ await camera.tick(performance.now()+100);
 assert.equal(fullDraws,0,'skip the full-resolution transfer when only the border worker is ready');
 assert.equal(frameDraws,1);
 camera.stop();clearInterval(camera.watchTimer);
+// The TV only fills half the camera image. Normal hand movement at initial
+// acquisition must not continually reset the three-frame confirmation.
+const startup=new LaserCamera();
+startup.demo=true;startup.frameDetector={profile:null};
+await startup.beginAuto();
+const smallScreen=[{x:.25,y:.25},{x:.75,y:.25},{x:.75,y:.75},{x:.25,y:.75}];
+for(const shift of [0,.018,.004]){
+ startup.acceptFrame(smallScreen.map(p=>({x:p.x+shift,y:p.y})),performance.now());
+}
+assert(startup.matrix,'acquire a smaller TV even when the phone moves slightly between scans');
+assert.equal(startup.calibrating,false);
+startup.stop();clearInterval(startup.watchTimer);
 console.log('PASS: frozen video capture via track; video fallback; timed-out bitmap cleanup; no-frame watchdog; indefinite live-camera search; three-frame lock and confirmed large motion; jitter ignored and coordinates held through missing borders; raw ROI and one-shot laser input; in-game camera recovery, stable resolution changes, and capped background scanning.');

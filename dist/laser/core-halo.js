@@ -4,13 +4,16 @@ const MIN_HALO_BRIGHTNESS = 8;
 const RED_ORANGE_DEGREES = 25;
 const PINK_DEGREES = 70;
 
-function isRedPink(r, g, b) {
-  // Camera compression / white balance gives neutral text tiny red fringes.
-  // Require actual red chroma; retain pale pink and dark one-pixel beams.
-  if (r - g < 6 || Math.max(r, b) < MIN_HALO_BRIGHTNESS) return false;
+function isRedPink(r, g, b, sensitivity) {
+  const peak = Math.max(r, b);
+  // Bright whites can have pronounced warm or pink fringes after filming
+  // a TV. At the player preset, demand proportionally more red chroma.
+  const chroma = Math.max(6, peak * (.03 + Math.max(0, .5 - sensitivity) * .4));
+  if (r - g < chroma || peak < MIN_HALO_BRIGHTNESS) return false;
   if (b > r) return 60 * (r - g) >= (120 - PINK_DEGREES) * (b - g);
   if (b >= g) return true;
-  return 60 * (g - b) <= RED_ORANGE_DEGREES * (r - b);
+  return r - b >= peak * Math.max(.03, (.5 - sensitivity) * 1.2)
+    && 60 * (g - b) <= RED_ORANGE_DEGREES * (r - b);
 }
 
 function brightness(data, offset) {
@@ -50,7 +53,7 @@ export class CoreHaloDetector {
         const r = data[i], g = data[i + 1], b = data[i + 2];
         rowTotal += 3 * r - 2 * g;
         integral[row + x + 1] = integral[row - stride + x + 1] + rowTotal;
-        if (isRedPink(r, g, b)) candidates[candidateCount++] = p;
+        if (isRedPink(r, g, b, sensitivity)) candidates[candidateCount++] = p;
       }
     }
     // A sum table yields a local background estimate without a full blur

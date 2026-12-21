@@ -40,6 +40,22 @@ for(const [name,options]of[
 }
 assert.equal(new FrameDetector(cv).detect(image('red',{border:[0,106,255],inside:[0,106,255]})),null,'a solid blue region must not calibrate');
 assert.equal(new FrameDetector(cv).detect(image('red',{missingBottom:true})),null,'a missing side must not invent a rectangle');
+// A close phone can crop the outside of the blue ring while all four
+// inner edges remain visible. A nested reflection must not steal the lock.
+{
+ const w=320,h=180,data=new Uint8ClampedArray(w*h*4);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const border=x<9||x>=311||y<8||y>=172;
+  const separator=x<15||x>=305||y<14||y>=166;
+  const nested=x>=90&&x<245&&y>=45&&y<139&&(x<95||x>=240||y<50||y>=134);
+  const rgb=border||nested?[0,106,255]:separator?[3,6,9]:[40,55,70];
+  data.set([...rgb,255],(y*w+x)*4);
+ }
+ const captured=new FrameDetector(cv).detect({width:w,height:h,data});
+ assert(captured,'a closed inner blue boundary remains detectable when the outer edge is cropped');
+ const expected=[{x:9/w,y:8/h},{x:311/w,y:8/h},{x:311/w,y:172/h},{x:9/w,y:172/h}];
+ assert(captured.every((p,i)=>Math.hypot(p.x-expected[i].x,p.y-expected[i].y)<.015),'use the full TV opening rather than its nested reflection');
+}
 const picked=new FrameDetector(cv);assert.equal(picked.setColor(240,240,240),false);assert(picked.setColor(0,255,255));assert.equal(picked.seed.hex,'#00FFFF');assert(picked.detect(image('red',{border:[0,255,255],inside:[15,65,220]})));picked.resetColor();assert.equal(picked.seed,null);
 // Runtime tracking uses the last successful color pass most of the time.
 assert(frame.detect(image(),{fast:true}));
@@ -152,6 +168,22 @@ for(const input of [paleGlow([210,210,210]),paleGlow([7,0,1],[2,4,6],false),pale
 for(const shade of [[245,242,244],[160,157,159],[78,74,77]]){
   const input=paleGlow(shade,[14,25,40],false);
   assert.equal(coreHaloDetector.detect(input.data,input.width,input.height),null,'near-neutral camera fringes around interface text must not latch the trigger');
+}
+// Exercise the actual public preset with tinted white text/highlight pixels
+// and a real bright-core red spot in the same scene.
+coreHaloDetector.sensitivity=.3;
+for(const shade of [[250,232,241],[240,220,224],[255,229,220],[180,165,175]]){
+ const input=paleGlow(shade,[14,25,40],false);
+ assert.equal(coreHaloDetector.detect(input.data,input.width,input.height),null,'the public preset rejects tinted white highlights');
+}
+{
+ const input=paleGlow([248,219,238],[14,25,40],true);
+ for(let y=20;y<31;y++)for(let x=280;x<291;x++){
+  input.data.set([250,232,241,255],(y*input.width+x)*4);
+ }
+ const point=coreHaloDetector.detect(input.data,input.width,input.height);
+ assert(point?.bloom,'a real pink halo remains detectable alongside white scene highlights');
+ assert(Math.hypot(point.x*input.width-input.x-.5,point.y*input.height-input.y-.5)<1);
 }
 const coreHaloFrame=paleGlow([244,110,206]);
 assert.equal(coreHaloDetector.detect(coreHaloFrame.data,coreHaloFrame.width,coreHaloFrame.height,[{x:.02,y:.05},{x:.25,y:.05},{x:.25,y:.90},{x:.02,y:.90}]),null,'reject a laser outside the calibrated frame');

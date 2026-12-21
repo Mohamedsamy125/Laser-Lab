@@ -36,7 +36,7 @@ export class LaserCamera {
         const channel=new VisionChannel(new URL('./frame-worker.js',import.meta.url),{type:'classic',timeout:5000,onresult:r=>{
           if(r.epoch!==this.epoch||r.generation!==this.generation)return;
           this.frameMs=r.ms;
-          if(performance.now()-r.capturedAt>1200){this.nextFullScan=0;return;}
+          if(performance.now()-r.capturedAt>3000){this.nextFullScan=0;return;}
           this.acceptFrame(r.found,r.capturedAt);this.updateTrackingStatus(performance.now());
         },onerror:()=>{this.frameWorker=null;this.loadCVMain();}});
         this.frameWorker=channel;
@@ -142,7 +142,7 @@ export class LaserCamera {
   scanFrame(image,now){
     if(!this.frameScanDue(now))return;
     this.nextFrameScan=now+(this.frameWorker?.active?FRAME_INTERVAL:FRAME_FALLBACK_INTERVAL);this.frameChecks++;
-    const full=!this.corners||now>=this.nextFullScan;
+    const full=(!this.corners&&!this.trackingCandidate)||now>=this.nextFullScan;
     if(full)this.nextFullScan=now+5000;
     if(this.frameWorker?.active){
       this.frameWorker.send({epoch:this.epoch,generation:this.generation,capturedAt:now,width:image.width,height:image.height,buffer:image.data.buffer,fast:!full,seed:this.frameDetector.seed},[image.data.buffer]);return;
@@ -162,7 +162,13 @@ export class LaserCamera {
         this.lastFrameFound=now;this.trackingStable=0;this.trackingCandidate=null;return;
       }
       const previous=homography(this.trackingCandidate);
-      this.trackingStable=previous&&movement(previous,found)<.025?this.trackingStable+1:1;
+      // Initial acquisition allows normal handheld camera jitter. Once locked,
+      // require more precise agreement before replacing the saved coordinates.
+      const acquiring=!this.matrix||this.calibrating;
+      const consistent=acquiring
+        ?this.trackingCandidate&&found.every((p,i)=>Math.hypot(p.x-this.trackingCandidate[i].x,p.y-this.trackingCandidate[i].y)<.025)
+        :previous&&movement(previous,found)<.025;
+      this.trackingStable=consistent?this.trackingStable+1:1;
       this.trackingCandidate=found;this.candidate=found;this.stable=this.trackingStable;
       if(this.trackingStable<3)return;
       this.frameUpdates++;this.lastFrameFound=now;

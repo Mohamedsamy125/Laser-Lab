@@ -27,13 +27,28 @@ body.simple-player #gameMount a{color:#6389af}
 body.simple-player #aim{z-index:40;pointer-events:none}
 #easyScan #cameraOverlay{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}
 
-/* Camera discovery is the whole startup screen, with a small guidance panel. */
-.easy-launcher .easy-setup{position:relative;display:block;height:100%;max-width:none;padding:0}
-.easy-launcher .easy-scan{position:absolute;inset:0;width:100%;height:100%;max-height:none;aspect-ratio:auto;border:0}
-.easy-launcher .easy-scan-corners{inset:8% 6%}
-.easy-launcher .easy-setup-copy{position:absolute;z-index:4;bottom:14px;left:50%;width:min(540px,calc(100% - 28px));transform:translateX(-50%);padding:10px 16px;text-align:center;background:#0b1926dc;border:1px solid #29465b;border-radius:9px}
+/* Isolate the blue calibration ring from the TV surroundings and game art.
+   The inner strip overlays the edges; the coordinate system stays full-size. */
+body.simple-player .playfield{inset:clamp(8px,2vmin,14px)}
+body.simple-player .inner-rim{border:clamp(6px,1.5vmin,12px) solid #030609;z-index:50}
+body.simple-player{background:#030609}
+
+/* Keep the live preview separated from the actual calibration border.
+   The mirrored TV image must not introduce another saturated blue ring. */
+.easy-launcher .easy-setup{position:relative;display:grid;grid-template-columns:minmax(0,2.5fr) minmax(160px,1fr);height:100%;max-width:none;gap:16px;padding:20px;background:#080e16}
+.easy-launcher .easy-scan{width:100%;height:100%;min-height:0;max-height:none;aspect-ratio:auto;border:0;background:#030609}
+#easyScan #cameraDisplay{filter:grayscale(1) brightness(.85)}
+.easy-launcher .easy-setup-copy{padding:12px;text-align:center;background:#0b1926;border:1px solid #29465b;border-radius:9px}
 .easy-setup-copy .easy-brand{display:none}.easy-launcher .easy-setup-copy h1{font-size:clamp(18px,3vmin,26px);line-height:1.4;margin:2px 0 5px}
 .easy-launcher .easy-setup-copy p{font-size:13px;line-height:1.5}.easy-launcher .easy-setup-copy .easy-status{min-height:20px;margin:5px 0 2px!important}
 .easy-launcher .easy-setup-copy .easy-touch{display:inline-block;min-height:28px;padding:3px 10px!important;margin:0!important;font-size:12px!important}
 .easy-launcher .easy-maximize{position:absolute;z-index:5;top:12px;right:12px;min-height:40px;font-size:13px;padding:7px 12px;background:#0b1926dd}
-@media(max-height:450px) and (orientation:landscape){.easy-launcher .easy-setup-copy{bottom:9px;padding:7px 12px}.easy-launcher .easy-setup-copy>p:not(.easy-status){display:none}.easy-launcher .easy-setup-copy h1{font-size:18px}.easy-launcher .easy-setup-copy .easy-status{font-size:12px}}
+@media(orientation:portrait){.easy-launcher .easy-setup{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto;padding:18px;gap:12px}}
+@media(max-height:450px) and (orientation:landscape){.easy-launcher .easy-setup{padding:14px;gap:10px;grid-template-columns:minmax(0,2.7fr) minmax(140px,1fr)}.easy-launcher .easy-setup-copy{padding:7px}.easy-launcher .easy-setup-copy>p:not(.easy-status){display:none}.easy-launcher .easy-setup-copy h1{font-size:18px}.easy-launcher .easy-setup-copy .easy-status{font-size:12px}}
+
+/* Keep photo whites and legacy 3D highlights below the laser's bright core. */
+.easy-game img{filter:grayscale(1) brightness(.48) sepia(.35) hue-rotate(165deg)}
+body.simple-player #world{filter:brightness(.8)}
+body.simple-player .easy-launcher{color:#7093b9}
+body.simple-player .easy-launcher h1,body.simple-player .easy-launcher button{color:#7399c0}
+body.simple-player #gameMount [data-no-shot] h2,body.simple-player #gameMount [data-no-shot] p,body.simple-player #gameMount [data-no-shot] span{color:#7193b6}

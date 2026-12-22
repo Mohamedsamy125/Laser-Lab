@@ -17,20 +17,56 @@ body.simple-player.launcher-open #pausePanel,body.simple-player.launcher-open #r
 
 .simple-game-host{position:absolute;inset:0;overflow:hidden}.simple-game-host[hidden]{display:none!important}
 
-/* One blue, non-white control palette across every game and result screen. */
-body.simple-player{--text:#6c8da9;--cyan:#638bad;--line:#2c4967}
-body.simple-player button:focus-visible,body.simple-player a:focus-visible{outline:2px solid #365d86;outline-offset:3px}
-body.simple-player .easy-game-tools button{min-height:48px;min-width:82px;background:#0b1a2e;color:#5c83ac;border-color:#213d60}
-body.simple-player .easy-game-tools button:hover{background:#122b47}
-body.simple-player #gameMount button,body.simple-player .center-panel button{color:#6289b1;background:#112740;border-color:#254768}
-body.simple-player #gameMount a{color:#6389af}
+/* Match the Space Aliens toolbar palette, including the surrounding sky.
+   Opaque menu surfaces prevent game art from changing the visible colors. */
+body.simple-player{
+  --menu-background:#05212d;
+  --menu-button:#0b1a2e;
+  --menu-text:#5c83ac;
+  --menu-border:#213d60;
+  --frame-separator:clamp(6px,1.5vmin,12px);
+  --text:var(--menu-text);
+  --cyan:var(--menu-text);
+  --muted:var(--menu-text);
+  --line:var(--menu-border);
+}
+body.simple-player .easy-game-tools{
+  top:var(--frame-separator);
+  right:var(--frame-separator);
+  padding:8px;
+  background:var(--menu-background);
+  border-radius:0 0 0 5px;
+}
+body.simple-player .easy-game-tools button{min-height:48px;min-width:82px}
+body.simple-player :is(.easy-game-tools,.easy-launcher,.center-panel,#gameMount [data-no-shot]) :is(button,a){
+  color:var(--menu-text);
+  background:var(--menu-button);
+  border-color:var(--menu-border);
+}
+body.simple-player :is(.easy-game-tools,.easy-launcher,.center-panel,#gameMount [data-no-shot]) :is(button,a):is(:hover,:active){
+  color:var(--menu-text);
+  background:var(--menu-button);
+  border-color:var(--menu-border);
+}
+body.simple-player button:focus-visible,body.simple-player a:focus-visible{
+  outline:2px solid var(--menu-border);
+  outline-offset:3px;
+}
+body.simple-player :is(.center-panel,#gameMount [data-no-shot]){
+  color:var(--menu-text);
+  background:var(--menu-background);
+  backdrop-filter:none;
+}
+body.simple-player :is(.center-panel,#gameMount [data-no-shot]) :is(h2,p,span,b){
+  color:var(--menu-text);
+}
 body.simple-player #aim{z-index:40;pointer-events:none}
 #easyScan #cameraOverlay{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}
 
 /* Isolate the blue calibration ring from the TV surroundings and game art.
    The inner strip overlays the edges; the coordinate system stays full-size. */
 body.simple-player .playfield{inset:clamp(8px,2vmin,14px)}
-body.simple-player .inner-rim{border:clamp(6px,1.5vmin,12px) solid #030609;z-index:50}
+body.simple-player .inner-rim{border:var(--frame-separator) solid #030609;z-index:50}
 body.simple-player{background:#030609}
 
 /* Keep the live preview separated from the actual calibration border.
@@ -49,6 +85,5 @@ body.simple-player{background:#030609}
 /* Keep photo whites and legacy 3D highlights below the laser's bright core. */
 .easy-game img{filter:grayscale(1) brightness(.48) sepia(.35) hue-rotate(165deg)}
 body.simple-player #world{filter:brightness(.8)}
-body.simple-player .easy-launcher{color:#7093b9}
-body.simple-player .easy-launcher h1,body.simple-player .easy-launcher button{color:#7399c0}
-body.simple-player #gameMount [data-no-shot] h2,body.simple-player #gameMount [data-no-shot] p,body.simple-player #gameMount [data-no-shot] span{color:#7193b6}
+body.simple-player .easy-launcher{color:var(--menu-text)}
+body.simple-player .easy-launcher :is(h1,p,strong,span){color:var(--menu-text)}

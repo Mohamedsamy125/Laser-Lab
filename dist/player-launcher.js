@@ -1,11 +1,16 @@
 export class PlayerLauncher {
-  constructor(mount,games,{select,touch,home,pause,fullscreen}) {
+  constructor(mount,games,{select,touch,home,pause,fullscreen,laserSettings}) {
     this.root=document.createElement('section');this.root.id='playerLauncher';this.root.className='easy-launcher';
     this.root.innerHTML='<section class="easy-setup"><button type="button" class="easy-maximize">تكبير العرض ⛶</button><div class="easy-scan" id="easyScan"><i></i><span class="easy-scan-corners"></span><span class="easy-phone" aria-hidden="true">▯</span></div><div class="easy-setup-copy"><span class="easy-brand" dir="ltr">LASER LAB</span><h1>وجّه كاميرا الموبايل نحو الشاشة</h1><p>خلّي الإطار الأزرق كله ظاهر في الكاميرا.<br>هنلتقطه تلقائيًا، وبعدها تختار لعبتك بالليزر.</p><p class="easy-status" role="status" aria-live="polite">جاهزين نبدأ</p><button type="button" class="easy-touch">التجربة باللمس</button></div></section><section class="easy-library" hidden><header><div><span class="easy-brand" dir="ltr">LASER LAB</span><h1>اختار لعبتك</h1></div><p>صوّب على اللعبة واضرب للبدء</p></header><div class="easy-list" role="region" aria-label="الألعاب" tabindex="0"></div><footer><button type="button" data-scroll="up">↑ الألعاب السابقة</button><span role="status" class="easy-notice"></span><button type="button" data-scroll="down">ألعاب أخرى ↓</button></footer></section><section class="easy-loading" hidden><span class="easy-loader" aria-hidden="true"></span><h2>بنجهّز لعبتك…</h2><p role="status"></p><button type="button">قائمة الألعاب</button></section>';
     mount.append(this.root);
     this.setup=this.root.querySelector('.easy-setup');this.library=this.root.querySelector('.easy-library');this.loading=this.root.querySelector('.easy-loading');
     this.status=this.root.querySelector('.easy-status');this.maximizeButton=this.root.querySelector('.easy-maximize');
     this.maximizeButton.onclick=fullscreen;this.root.querySelector('.easy-touch').onclick=touch;this.loading.querySelector('button').onclick=home;
+    for (const container of [this.setup.querySelector('.easy-setup-copy'),this.library.querySelector('header')]) {
+      const button=document.createElement('button');
+      button.type='button';button.className='easy-laser-settings';button.textContent='إعدادات الليزر';
+      button.setAttribute('aria-controls','laserSettings');button.onclick=laserSettings;container.append(button);
+    }
     this.list=this.root.querySelector('.easy-list');
     for(const game of games) {
       const card=document.createElement('button');card.type='button';card.className='easy-game';card.dataset.game=game.slug;card.setAttribute('aria-label','ابدأ لعب '+game.title);
@@ -19,10 +24,11 @@ export class PlayerLauncher {
     this.list.onscroll=()=>this.updateScroll();
     this.observer=new ResizeObserver(()=>this.updateScroll());this.observer.observe(this.list);
     this.tools=document.createElement('nav');this.tools.className='easy-game-tools';this.tools.hidden=true;this.tools.setAttribute('aria-label','اللعب');
-    for(const [label,action] of [['الألعاب',home],['إيقاف مؤقت',pause],['ملء الشاشة',fullscreen]]) {
+    for(const [label,action] of [['الألعاب',home],['إيقاف مؤقت',pause],['ملء الشاشة',fullscreen],['إعدادات الليزر',laserSettings]]) {
       const button=document.createElement('button');button.type='button';button.textContent=label;button.onclick=action;this.tools.append(button);
     }
     mount.append(this.tools);this.pauseButton=this.tools.children[1];
+    this.tools.lastElementChild.setAttribute('aria-controls','laserSettings');
     const scan=this.root.querySelector('#easyScan');
     const preview=document.getElementById('cameraDisplay'),overlay=document.getElementById('cameraOverlay');
     if(preview)scan.prepend(preview);if(overlay)scan.append(overlay);

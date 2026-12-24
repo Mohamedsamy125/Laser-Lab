@@ -58,6 +58,14 @@ for(const uv of [{x:.001,y:.001},{x:.999,y:.001},{x:.999,y:.999},{x:.001,y:.999}
   const before=gameShots;picture(null);picture(uv);
   assert.equal(gameShots,before+1,'every inner corner remains shootable with no extra safe inset');
 }
+const beforeSettingsChange=gameShots, savedMapping=camera.matrix;
+camera.resetSpotInput();
+picture(null,{capturedAt:camera.ignoreSpotsBefore-1});
+picture({x:.5,y:.5});
+assert.equal(gameShots,beforeSettingsChange,'an old empty frame cannot rearm the laser when leaving settings');
+assert.equal(camera.matrix,savedMapping,'changing detector settings preserves calibration');
+picture(null);picture({x:.5,y:.5});
+assert.equal(gameShots,beforeSettingsChange+1,'a fresh appearance after leaving settings triggers normally');
 camera.stop();clearInterval(camera.watchTimer);
 
 const bootstrap=await readFile(new URL('../dist/library.js',import.meta.url),'utf8');

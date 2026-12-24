@@ -1,6 +1,6 @@
 import { ArcadeGame, findGame, listGames } from './games/catalog.js';
 import { LaserCamera } from './laser/index.js';
-import { applyPlayerPreset } from './laser/player-preset.js';
+import { applyPlayerPreset, applyLaserSettings, LASER_SETTING_IDS, PLAYER_LASER_KEY } from './laser/player-preset.js';
 import { AutoCamera, enterPlayerFullscreen } from './laser/auto-camera.js';
 import { activateLaserUI } from './laser/ui-navigation.js';
 import { PlayerLauncher } from './player-launcher.js';
@@ -17,6 +17,7 @@ let autoCamera=null,simpleAnalysisFailed=false,fullscreenNeedsGesture=true;
 const gameCache=new Map();
 if(simpleMode)document.body.classList.add('simple-player','launcher-open');else document.body.classList.remove('simple-player','launcher-open');
 const gameMount = $('gameMount');
+const laserSettingsPanel=$('laserSettings');
 const aimCanvas=$('aim'),ctx=aimCanvas.getContext('2d');
 let visionPerf={},renderFrames=0,renderSince=performance.now(),renderFps=0,nextPerf=0,aimWasVisible=false,aimRect=aimCanvas.getBoundingClientRect();
 new ResizeObserver(()=>{aimRect=aimCanvas.getBoundingClientRect();}).observe(aimCanvas.parentElement);
@@ -33,7 +34,11 @@ function settings(){return {total:Math.max(1,Math.min(60,Math.round(+$('waveTota
 function remember(){try{localStorage.setItem('laser-lab-v2',JSON.stringify({...settings(),color:$('colorMode').value,sensitivity:$('sensitivity').value,resolution:$('resolution').value,detectionVersion:18,sound:$('sound').checked,quality:$('renderQuality').value,qualityVersion:2,sceneLook:$('sceneLook').value,lightingVersion:20,scenePalette}));}catch{}}
 let saved=null;
 try{saved=JSON.parse(localStorage.getItem('laser-lab-v2')||'null');if(saved){$('waveTotal').value=saved.total||10;$('activeCap').value=saved.cap||5;$('difficulty').value=saved.difficulty||'normal';const savedColor=$('colorMode');if((saved.detectionVersion===18||['fast-red','green'].includes(saved.color))&&Array.from(savedColor.options).some(option=>option.value===saved.color))savedColor.value=saved.color;$('sensitivity').value=saved.sensitivity??50;$('sensitivityValue').textContent=$('sensitivity').value+'%';$('resolution').value=saved.resolution||640;$('sound').checked=saved.sound!==false;$('renderQuality').value=saved.qualityVersion===2&&['high','balanced','performance'].includes(saved.quality)?saved.quality:'high';}}catch{}
-if(simpleMode){applyPlayerPreset(document);$('sound').checked=true;$('drawer').inert=true;}
+if(simpleMode){
+  applyPlayerPreset(document);
+  try{applyLaserSettings(document,JSON.parse(localStorage.getItem(PLAYER_LASER_KEY)||'null'));}catch{}
+  $('sound').checked=true;$('drawer').inert=true;
+}
 const sceneLook=$('sceneLook'),sceneLookToggle=$('sceneLookToggle');
 const paletteSelect = $('palettePreset'), paletteBrightness = $('paletteBrightness');
 let scenePalette = normalizePalette(saved?.scenePalette);
@@ -135,7 +140,7 @@ function onShot(result){
   clearTimeout(shotTimer);shotTimer=setTimeout(()=>$('shotLabel').textContent='',600);
 }
 tracker=new LaserCamera({toast,performance:p=>{visionPerf=p;},shot:uv=>{
-  if(simpleMode){if(!simpleReady||simpleTouch)return;if(activateLaserUI(uv,aimCanvas.getBoundingClientRect(),$('playfield'),document)){sound('hit');return;}if(simpleScreen!=='game')return;}
+  if(simpleMode){if(!laserSettingsPanel.hidden||!simpleReady||simpleTouch)return;if(activateLaserUI(uv,aimCanvas.getBoundingClientRect(),$('playfield'),document)){sound('hit');return;}if(simpleScreen!=='game')return;}
   shootWithFeedback(game,uv,sound);
 },aim:uv=>aim=uv,status:s=>{
   if(simpleMode)onSimpleStatus(s);
@@ -168,12 +173,13 @@ $('fullscreen').onclick=async()=>{
 function pointerShot(event) {
   if (event.target.closest('button, a, input, select, textarea, [data-no-shot]')) return;
   if(!game||!$('drawer').hidden||!calibrationScreen.hidden)return;
-  if(simpleMode&&((!simpleReady&&!simpleTouch)||simpleScreen!=='game'))return;
+  if(simpleMode&&(!laserSettingsPanel.hidden||(!simpleReady&&!simpleTouch)||simpleScreen!=='game'))return;
   unlockAudio();const r=aimCanvas.getBoundingClientRect();shootWithFeedback(game,{x:(event.clientX-r.left)/r.width,y:(event.clientY-r.top)/r.height},sound);
 }
 if(simpleMode)$('playfield').addEventListener('pointerdown',pointerShot);
 else{aimCanvas.onpointerdown=pointerShot;gameMount.onpointerdown=pointerShot;}
 document.addEventListener('keydown',e=>{
+  if(!laserSettingsPanel.hidden){if(e.key==='Escape')closeLaserSettings();return;}
   if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName))return;
   if(!selectedGame&&e.key.toLowerCase()==='r')game?.reload();if(e.key==='Escape'){if(!$('drawer').hidden)closeSettings();else togglePause();}
   if(e.key===' '){e.preventDefault();togglePause();}
@@ -250,12 +256,13 @@ async function initialize(){
 }
 function loop(now){
   requestAnimationFrame(loop);if(document.hidden)return;
-  if(game&&!failed&&calibrationScreen.hidden&&(!simpleMode||simpleScreen==='game'&&(simpleReady||simpleTouch))){try{game.render(now);renderFrames++;}catch(e){if(simpleMode){openSimpleLibrary();launcher.notice('تعذّر تشغيل اللعبة. جرّب لعبة تانية.');}else showError(e);}}
+  if(game&&!failed&&calibrationScreen.hidden&&(!simpleMode||laserSettingsPanel.hidden&&simpleScreen==='game'&&(simpleReady||simpleTouch))){try{game.render(now);renderFrames++;}catch(e){if(simpleMode){openSimpleLibrary();launcher.notice('تعذّر تشغيل اللعبة. جرّب لعبة تانية.');}else showError(e);}}
   tracker.tick(now);drawAim(now);
   if(now>=nextPerf){
     nextPerf=now+500;
     if(now-renderSince>=1000){renderFps=Math.round(renderFrames*1000/(now-renderSince));renderFrames=0;renderSince=now;}
     const v=visionPerf,frameText=failed?'—':String(renderFps),cam=v.cameraFps||0;
+    if(!laserSettingsPanel.hidden)updateLaserTestStatus();
     $('perfReadout').textContent='GAME '+frameText+' FPS · CAM '+cam+' FPS'+(cam?' · '+Math.round(v.spotMs||0)+' ms':'');
     const trackingHud=$('trackingHud');
     trackingHud.hidden=!v.tracking||v.tracking==='off';
@@ -343,10 +350,53 @@ async function selectSimpleGame(slug){
     simpleScreen='game';start();
   }catch(error){if(version!==selectionVersion)return;console.error(error);openSimpleLibrary();launcher.notice('تعذّر فتح اللعبة. جرّب لعبة تانية.');}
 }
+const laserModeHints={
+  'red-halo':'يبحث عن بقعة حمراء أو وردية، ويحدد القلب الفاتح لو حواليه هالة ملونة.',
+  'fast-red':'يختار أقوى بكسل أحمر مباشرة. جرّبه لو النقطة صغيرة، وراقب العلامات الوهمية.',
+  red:'يقارن البقعة الحمراء أو الوردية بالمنطقة المحيطة باستخدام طريقة الكشف السابقة.',
+  green:'يبحث عن بقعة ليزر خضراء.',
+  auto:'يقارن بين البقع الحمراء والخضراء ويختار الأقوى.',
+};
+function updateLaserTestStatus(){
+  const detected=tracker.spot?.bloom?'قلب مضيء مع هالة':'بقعة ملونة';
+  const message=simpleTouch?'وضع اللمس · الكاميرا متوقفة':
+    !simpleReady?'بانتظار التقاط إطار الشاشة':
+    aim?'تم الرصد: '+detected:'جاري البحث عن النقطة';
+  const status=$('laserTestStatus');
+  if(status.textContent!==message)status.textContent=message;
+}
+function closeLaserSettings(){
+  laserSettingsPanel.hidden=true;
+  tracker.resetSpotInput();
+  if(laserSettingsTrigger?.getClientRects().length)laserSettingsTrigger.focus({preventScroll:true});
+}
+let laserSettingsTrigger=null;
+function openLaserSettings(event){
+  laserSettingsTrigger=event.currentTarget;
+  laserSettingsPanel.hidden=false;
+  updateLaserTestStatus();
+  $('colorMode').focus({preventScroll:true});
+}
+function initializeLaserSettings(){
+  $('laserModeHint').before($('laserControls'));
+  function update(){
+    $('laserModeHint').textContent=laserModeHints[$('colorMode').value];
+    tracker.resetSpotInput();
+    try{
+      const values=Object.fromEntries(LASER_SETTING_IDS.map(id=>[id,$(id).value]));
+      localStorage.setItem(PLAYER_LASER_KEY,JSON.stringify(values));
+    }catch{}
+  }
+  $('laserModeHint').textContent=laserModeHints[$('colorMode').value];
+  for(const id of LASER_SETTING_IDS)$(id).addEventListener('input',update);
+  $('resetLaserSettings').onclick=()=>{applyLaserSettings(document);update();};
+  $('closeLaserSettings').onclick=closeLaserSettings;
+}
 function initializeSimple(){
+  initializeLaserSettings();
   launcher=new PlayerLauncher($('playfield'),listGames(),{select:selectSimpleGame,
     touch:()=>{simpleTouch=true;simpleReady=false;autoCamera?.stop();tracker.stop();unlockAudio();if(simplePendingStart)start();refreshSimpleView();},
-    home:openSimpleLibrary,pause:togglePause,fullscreen:maximizeSimple});
+    home:openSimpleLibrary,pause:togglePause,fullscreen:maximizeSimple,laserSettings:openLaserSettings});
   refreshSimpleView();document.title='Laser Lab · الألعاب';
   document.addEventListener('click',event=>{
     const link=event.target.closest('a[href]');if(!link||!$('playfield').contains(link))return;

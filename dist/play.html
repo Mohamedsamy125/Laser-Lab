@@ -2,11 +2,18 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#07151d">
-<title>Laser Lab</title><meta name="description" content="وجّه كاميرا الموبايل للشاشة واختار لعبتك بالليزر."><link rel="icon" href="data:,"><link rel="stylesheet" href="./game.css?v=library-1"><link rel="stylesheet" href="./player-launcher.css?v=2">
+<title>Laser Lab</title><meta name="description" content="وجّه كاميرا الموبايل للشاشة واختار لعبتك بالليزر."><link rel="icon" href="data:,"><link rel="stylesheet" href="./game.css?v=library-1"><link rel="stylesheet" href="./player-launcher.css?v=3">
 </head>
 <body class="menu-open quiet-player simple-player launcher-open">
 <main id="playfield" class="playfield" aria-label="ساحة اللعب">
  <div id="gameMount" hidden></div>
+ <aside id="laserSettings" class="laser-settings" hidden aria-labelledby="laserSettingsTitle" data-no-shot>
+  <header><h2 id="laserSettingsTitle">إعدادات الليزر</h2><button id="closeLaserSettings" type="button">تم</button></header>
+  <p id="laserModeHint"></p>
+  <p>جرّب الليزر وشوف المؤشر على الشاشة. الطلقات متوقفة أثناء الاختبار.</p>
+  <p id="laserTestStatus" role="status">جاري البحث عن النقطة</p>
+  <button id="resetLaserSettings" type="button">استرجاع الإعدادات الافتراضية</button>
+ </aside>
  <canvas id="world" aria-label="المرحلة ثلاثية الأبعاد"></canvas><canvas id="aim" aria-hidden="true"></canvas>
  <div class="inner-rim" aria-hidden="true"></div><div id="damage" class="damage" aria-hidden="true"></div>
  <header class="hud-top">
@@ -75,8 +82,10 @@
   <div class="frame-tracking" role="status"><strong id="frameTrackingStatus">تتبّع الإطار متوقف</strong><span id="frameTrackingCount">يتم تحديث الأركان طوال التشغيل</span></div><div class="performance-box"><strong>الأداء المباشر</strong><span id="performanceReadout">بانتظار القياس…</span><small id="analysisMode">تحضير التحليل…</small></div><label for="renderQuality">جودة الرسم</label><select id="renderQuality"><option value="high" selected>جودة عالية · عرض أوضح</option><option value="balanced">متوازن</option><option value="performance">أداء أعلى · رسم أخف</option></select><label for="sceneLook">مظهر المشهد</label><select id="sceneLook"><option value="color" selected>إضاءة سماوي وبترولي</option><option value="previous">إضاءة النسخة السابقة</option><option value="gray">رمادي</option><option value="dim">رمادي غامق</option></select>
   <p class="setup-note scene-look-note">بدّل من زر ◐ أثناء اللعب وقارن التقاط الليزر بين الإضاءة الجديدة والسابقة.</p>
   <label for="cameraSelect">الكاميرا</label><div class="inline"><select id="cameraSelect"><option value="">تلقائي · الكاميرا الخلفية</option></select><button id="startCamera" class="secondary">تشغيل الكاميرا</button></div>
-  <div class="two-col"><div><label for="colorMode">لون الليزر</label><select id="colorMode"><option value="red-halo" selected>أحمر / وردي · قلب وهالة</option><option value="auto">أحمر وأخضر</option><option value="red">أحمر / وردي · الكشف السابق</option><option value="fast-red">أحمر سريع · بكسل واحد يكفي</option><option value="green">أخضر</option></select></div><div><label for="resolution">دقة التحليل</label><select id="resolution"><option value="480">480px · أخف</option><option value="640" selected>640px · متوازن</option><option value="960">960px · نقطة صغيرة</option></select></div></div>
-  <label for="sensitivity">الحساسية <output id="sensitivityValue">50%</output></label><input id="sensitivity" type="range" min="0" max="100" value="50">
+  <div id="laserControls">
+   <div class="two-col"><div><label for="colorMode">وضع كشف الليزر</label><select id="colorMode" aria-describedby="laserModeHint"><option value="red-halo" selected>أحمر / وردي · قلب وهالة</option><option value="auto">أحمر وأخضر</option><option value="red">أحمر / وردي · الكشف السابق</option><option value="fast-red">أحمر مضيء · كشف سريع</option><option value="green">أخضر</option></select></div><div><label for="resolution">دقة التحليل</label><select id="resolution"><option value="480">480px · أخف</option><option value="640" selected>640px · متوازن</option><option value="960">960px · نقطة صغيرة</option></select></div></div>
+   <label for="sensitivity">الحساسية <output id="sensitivityValue">50%</output></label><input id="sensitivity" type="range" min="0" max="100" value="50">
+  </div>
   <div class="calibration-box"><div><span id="calibrationBadge">المعايرة مطلوبة</span><span id="cvStatus">تحميل OpenCV…</span></div><button id="autoCalibrate" class="primary" disabled>التقاط الإطار وبدء اللعب ↗</button><button id="pickFrameColor" class="secondary" disabled>اختيار لون الإطار من الكاميرا</button><div class="frame-color-tools"><span id="frameColorStatus">أزرق / سماوي تلقائي</span><button id="resetFrameColor" class="text-button">لون تلقائي</button></div><button id="manualCalibrate" class="secondary" disabled>تحديد الأركان يدويًا</button><button id="resetCalibration" class="text-button">إلغاء المعايرة</button></div>
   <label class="check"><input id="mirror" type="checkbox">عكس معاينة الكاميرا فقط</label>
   <label class="check"><input id="sound" type="checkbox" checked>مؤثرات صوتية</label>
@@ -88,5 +97,5 @@
 </aside>
 <video id="video" class="camera-source" autoplay playsinline webkit-playsinline muted aria-hidden="true"></video>
 <div id="toast" role="status" hidden></div>
-<script type="module" src="./play.js?v=shared-laser-1"></script>
+<script type="module" src="./play.js?v=laser-settings-1"></script>
 </body></html>

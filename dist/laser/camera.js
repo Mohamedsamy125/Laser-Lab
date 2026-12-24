@@ -10,7 +10,7 @@ export class LaserCamera {
     this.ctx=this.display.getContext('2d');this.ox=this.overlay.getContext('2d');
     this.processing=document.createElement('canvas');this.pc=this.processing.getContext('2d',{willReadFrequently:true});
     this.frameCanvas=document.createElement('canvas');this.fc=this.frameCanvas.getContext('2d',{willReadFrequently:true});
-    this.generation=0;this.frameMs=0;this.spotMs=0;this.captureMs=0;this.analysisAge=0;this.lastPreviewDraw=0;this.lastCaptureDraw=0;this.nextStats=0;this.lastDetectedAt=-Infinity;this.spotMapped=false;
+    this.generation=0;this.ignoreSpotsBefore=-Infinity;this.frameMs=0;this.spotMs=0;this.captureMs=0;this.analysisAge=0;this.lastPreviewDraw=0;this.lastCaptureDraw=0;this.nextStats=0;this.lastDetectedAt=-Infinity;this.spotMapped=false;
     this.detector=new LaserSpotDetector();this.stream=null;this.ready=false;this.error='';this.errorCode='';this.epoch=0;this.demo=false;this.matrix=null;this.corners=null;
     this.nextFrameScan=0;this.nextFullScan=0;this.lastFrameFound=0;this.frameChecks=0;this.frameUpdates=0;this.trackingState='off';this.mappingSource=null;this.trackingStable=0;this.trackingCandidate=null;
     this.imageCapture=null;this.receivedFrames=0;this.captureMode='video';this.busy=false;this.preview=false;this.manual=false;this.pickingFrame=false;this.points=[];this.spot=null;this.lastTick=0;this.lastVideo=-1;this.lastSeen=0;this.latched=false;this.fpsCount=0;this.fpsTime=0;
@@ -292,9 +292,16 @@ export class LaserCamera {
       tracking:this.trackingState,frameUpdates:this.frameUpdates,stalled,
       laser:now-this.lastDetectedAt<800?(this.spotMapped&&this.mappingUsable(now)?'mapped':'raw'):'searching'});
   }
+  resetSpotInput(){
+    this.ignoreSpotsBefore=performance.now();
+    this.spot=null;
+    this.lastDetectedAt=-Infinity;
+    this.latched=true;
+    this.callbacks.aim?.(null);
+  }
   receiveSpot(result){
     const now=performance.now();
-    if(result.epoch!==this.epoch||result.generation!==this.generation||this.laserBlocked()||(result.mode&&result.mode!==$('colorMode').value))return;
+    if(result.epoch!==this.epoch||result.generation!==this.generation||result.capturedAt<this.ignoreSpotsBefore||this.laserBlocked()||(result.mode&&result.mode!==$('colorMode').value))return;
     this.spotMs=result.ms;this.analysisAge=now-result.capturedAt;
     // Never replay a delayed hit from an old camera picture after a pause.
     if(this.analysisAge>300){this.callbacks.aim?.(null);return;}
